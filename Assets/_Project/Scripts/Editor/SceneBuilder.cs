@@ -128,7 +128,8 @@ namespace RuneDefense.Editor
             SetRef(handPlacer, "boardRoot", board.transform);
             SetHandRefs(handPlacer, "hands", leftHand.hand, rightHand.hand);
             SetHandRefs(handPlacer, "skeletons", leftHand.skeleton, rightHand.skeleton);
-            SetRefArray(handPlacer, "shelfItems", BuildShelf(board.transform, LoadUnits()));
+            var shelfItems = BuildShelf(board.transform, LoadUnits());
+            SetRefArray(handPlacer, "shelfItems", shelfItems);
 
             var runeGesture = summon.AddComponent<RuneSummonGesture>();
             SetRef(runeGesture, "hand", rightHand.hand);
@@ -157,6 +158,12 @@ namespace RuneDefense.Editor
             SetRef(resultPanel, "boardView", boardView);
             SetHandRefs(resultPanel, "hands", leftHand.hand, rightHand.hand);
             SetHandRefs(resultPanel, "skeletons", leftHand.skeleton, rightHand.skeleton);
+
+            var hintsGo = new GameObject("OnboardingHints");
+            hintsGo.transform.SetParent(board.transform, false);
+            var hints = hintsGo.AddComponent<OnboardingHints>();
+            SetRef(hints, "placer", handPlacer);
+            SetRefArray(hints, "shelfItems", shelfItems);
 
             // --- Save --------------------------------------------------------------
             Directory.CreateDirectory(Path.GetDirectoryName(ScenePath) ?? "Assets/_Project/Scenes");

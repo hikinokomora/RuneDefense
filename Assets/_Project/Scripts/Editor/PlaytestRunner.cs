@@ -40,7 +40,7 @@ namespace RuneDefense.Editor
             EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
 
             var requestedLevel = ParseLevelArgument();
-            if (requestedLevel >= 0) SaveService.SelectedLevel = requestedLevel;
+            SaveService.SelectedLevel = requestedLevel >= 0 ? requestedLevel : 0;
 
             var runtime = Object.FindAnyObjectByType<GameRuntime>();
             if (runtime == null)

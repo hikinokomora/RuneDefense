@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using RuneDefense.Gameplay.Combat;
@@ -53,7 +53,7 @@ namespace RuneDefense.Editor
             var woodMat = CreateMaterial("Prop_Wood", new Color(0.48f, 0.32f, 0.20f));
             var metalMat = CreateMaterial("Prop_Metal", new Color(0.72f, 0.73f, 0.78f));
             var leatherMat = CreateMaterial("Prop_Leather", new Color(0.42f, 0.28f, 0.18f));
-            var crystalMat = CreateMaterial("Crystal", new Color(0.25f, 0.76f, 0.94f), 1.4f);
+            var crystalMat = CreateMaterial("Crystal", new Color(0.18f, 0.62f, 0.95f), 0.7f);
 
             ModelFactory.SetCommonMaterials(woodMat, metalMat, leatherMat);
 

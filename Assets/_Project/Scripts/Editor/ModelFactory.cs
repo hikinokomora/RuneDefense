@@ -208,9 +208,9 @@ namespace RuneDefense.Editor
         public static GameObject CreateCrystal(Material crystal, Material stone)
         {
             var root = new GameObject("Crystal");
-            Gem(root, "Gem", new Vector3(0f, 0.05f, 0f), new Vector3(0.034f, 0.09f, 0.034f), crystal);
-            Gem(root, "GemSmall", new Vector3(0.014f, 0.035f, -0.01f), new Vector3(0.012f, 0.03f, 0.012f), crystal);
-            Gem(root, "GemSmall2", new Vector3(-0.012f, 0.03f, 0.012f), new Vector3(0.01f, 0.024f, 0.01f), crystal);
+            Gem(root, "Gem", new Vector3(0f, 0.062f, 0f), new Vector3(0.042f, 0.11f, 0.042f), crystal);
+            Gem(root, "GemSmall", new Vector3(0.018f, 0.03f, -0.012f), new Vector3(0.014f, 0.036f, 0.014f), crystal);
+            Gem(root, "GemSmall2", new Vector3(-0.015f, 0.026f, 0.014f), new Vector3(0.012f, 0.03f, 0.012f), crystal);
             var basePlate = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             basePlate.name = "Base";
             Object.DestroyImmediate(basePlate.GetComponent<Collider>());
