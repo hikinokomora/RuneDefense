@@ -86,7 +86,7 @@ namespace RuneDefense.Editor
                 UnitAttackKind.SingleTarget, 1.4f, 0f);
 
             var waves = CreateWaves(goblinDef, orcDef, wraithDef, trollDef);
-            var level = CreateLevel(waves, "Level1", "Лесная застава",
+            var level = CreateLevel(waves, "Level1", "Лесная застава", 100, 1.0f,
                 new[] { new Vector2Int(0, 0), new Vector2Int(6, 6) },
                 new[]
                 {
@@ -94,25 +94,25 @@ namespace RuneDefense.Editor
                     new[] { new Vector2Int(6, 6), new Vector2Int(3, 6), new Vector2Int(0, 6), new Vector2Int(0, 3), new Vector2Int(3, 3) }
                 });
 
-            var wavesMedium = CloneWaves(waves, "Medium", 1.25f);
-            CreateLevel(wavesMedium, "Level2", "Пепельная пустошь",
+            var wavesMedium = CloneWaves(waves, "Medium", 1.15f);
+            CreateLevel(wavesMedium, "Level2", "Пепельная пустошь", 120, 1.15f,
                 new[] { new Vector2Int(0, 0), new Vector2Int(6, 0), new Vector2Int(6, 6) },
                 new[]
                 {
-                    new[] { new Vector2Int(0, 0), new Vector2Int(3, 0), new Vector2Int(3, 3) },
-                    new[] { new Vector2Int(6, 0), new Vector2Int(6, 3), new Vector2Int(3, 3) },
-                    new[] { new Vector2Int(6, 6), new Vector2Int(3, 6), new Vector2Int(3, 3) }
+                    new[] { new Vector2Int(0, 0), new Vector2Int(4, 0), new Vector2Int(4, 2), new Vector2Int(1, 2), new Vector2Int(1, 3), new Vector2Int(3, 3) },
+                    new[] { new Vector2Int(6, 0), new Vector2Int(6, 4), new Vector2Int(3, 4), new Vector2Int(3, 3) },
+                    new[] { new Vector2Int(6, 6), new Vector2Int(2, 6), new Vector2Int(2, 4), new Vector2Int(4, 4), new Vector2Int(4, 3), new Vector2Int(3, 3) }
                 });
 
-            var wavesHard = CloneWaves(waves, "Hard", 1.6f);
-            CreateLevel(wavesHard, "Level3", "Ледяная цитадель",
+            var wavesHard = CloneWaves(waves, "Hard", 1.3f);
+            CreateLevel(wavesHard, "Level3", "Ледяная цитадель", 140, 1.3f,
                 new[] { new Vector2Int(0, 0), new Vector2Int(6, 0), new Vector2Int(0, 6), new Vector2Int(6, 6) },
                 new[]
                 {
-                    new[] { new Vector2Int(0, 0), new Vector2Int(2, 0), new Vector2Int(2, 3), new Vector2Int(3, 3) },
-                    new[] { new Vector2Int(6, 0), new Vector2Int(4, 0), new Vector2Int(4, 3), new Vector2Int(3, 3) },
-                    new[] { new Vector2Int(0, 6), new Vector2Int(2, 6), new Vector2Int(2, 3), new Vector2Int(3, 3) },
-                    new[] { new Vector2Int(6, 6), new Vector2Int(4, 6), new Vector2Int(4, 3), new Vector2Int(3, 3) }
+                    new[] { new Vector2Int(0, 0), new Vector2Int(3, 0), new Vector2Int(3, 1), new Vector2Int(1, 1), new Vector2Int(1, 3), new Vector2Int(3, 3) },
+                    new[] { new Vector2Int(6, 0), new Vector2Int(5, 0), new Vector2Int(5, 2), new Vector2Int(6, 2), new Vector2Int(6, 4), new Vector2Int(3, 4), new Vector2Int(3, 3) },
+                    new[] { new Vector2Int(0, 6), new Vector2Int(1, 6), new Vector2Int(1, 4), new Vector2Int(0, 4), new Vector2Int(0, 2), new Vector2Int(3, 2), new Vector2Int(3, 3) },
+                    new[] { new Vector2Int(6, 6), new Vector2Int(4, 6), new Vector2Int(4, 5), new Vector2Int(5, 5), new Vector2Int(5, 3), new Vector2Int(3, 3) }
                 });
 
             AssetDatabase.SaveAssets();
@@ -345,7 +345,7 @@ namespace RuneDefense.Editor
         }
 
         private static LevelConfig CreateLevel(List<WaveDefinition> waves, string assetName, string displayName,
-            Vector2Int[] portals, Vector2Int[][] routes)
+            int startingMana, float passiveMana, Vector2Int[] portals, Vector2Int[][] routes)
         {
             var path = $"{DataFolder}/Levels/{assetName}.asset";
             var level = AssetDatabase.LoadAssetAtPath<LevelConfig>(path);
@@ -358,8 +358,8 @@ namespace RuneDefense.Editor
             level.displayNameRu = displayName;
             level.gridSize = 7;
             level.cellSizeMeters = 0.08f;
-            level.startingMana = 100;
-            level.passiveManaPerSecond = 1.0f;
+            level.startingMana = startingMana;
+            level.passiveManaPerSecond = passiveMana;
             level.crystalHealth = 100;
             level.earlyStartManaBonus = 10;
             level.portalCells = portals;

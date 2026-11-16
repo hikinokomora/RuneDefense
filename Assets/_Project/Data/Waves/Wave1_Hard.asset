@@ -16,12 +16,12 @@ MonoBehaviour:
   prepTimeSeconds: 13
   groups:
   - enemy: {fileID: 11400000, guid: 33d9ab3c44aaec34399177f2fd47a31f, type: 2}
-    count: 5
-    intervalSeconds: 0.75
+    count: 4
+    intervalSeconds: 0.923077
     portalIndex: 0
     startDelaySeconds: 0
   - enemy: {fileID: 11400000, guid: 33d9ab3c44aaec34399177f2fd47a31f, type: 2}
-    count: 5
-    intervalSeconds: 0.75
+    count: 4
+    intervalSeconds: 0.923077
     portalIndex: 1
     startDelaySeconds: 0

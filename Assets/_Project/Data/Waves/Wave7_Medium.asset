@@ -17,21 +17,21 @@ MonoBehaviour:
   groups:
   - enemy: {fileID: 11400000, guid: ea8d7afb6c35d584d8bcbe728e4dca02, type: 2}
     count: 5
-    intervalSeconds: 0.88
+    intervalSeconds: 0.9565218
     portalIndex: 0
     startDelaySeconds: 0
   - enemy: {fileID: 11400000, guid: ea8d7afb6c35d584d8bcbe728e4dca02, type: 2}
     count: 5
-    intervalSeconds: 0.88
+    intervalSeconds: 0.9565218
     portalIndex: 1
     startDelaySeconds: 0
   - enemy: {fileID: 11400000, guid: 8feb885be11aef0438cf30e6924f32e0, type: 2}
-    count: 4
-    intervalSeconds: 1.2
+    count: 3
+    intervalSeconds: 1.3043479
     portalIndex: 0
     startDelaySeconds: 0
   - enemy: {fileID: 11400000, guid: 8feb885be11aef0438cf30e6924f32e0, type: 2}
-    count: 4
-    intervalSeconds: 1.2
+    count: 3
+    intervalSeconds: 1.3043479
     portalIndex: 1
     startDelaySeconds: 0

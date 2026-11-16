@@ -40,6 +40,7 @@ namespace RuneDefense.Runtime
         private Transform _unitRoot;
         private int _selectedUnit;
         private AudioDirector _audio;
+        private FxPool _fx;
         private int _levelIndex;
         private readonly System.Collections.Generic.List<Unit> _units = new System.Collections.Generic.List<Unit>(32);
 
@@ -238,11 +239,20 @@ namespace RuneDefense.Runtime
             _audio = GetComponent<AudioDirector>();
             if (_audio == null) _audio = gameObject.AddComponent<AudioDirector>();
 
+            _fx = GetComponent<FxPool>();
+            if (_fx == null) _fx = gameObject.AddComponent<FxPool>();
+
             var previousDied = Context.EnemyEvents.OnDied;
             Context.EnemyEvents.OnDied = enemy =>
             {
+                if (enemy != null && _fx != null) _fx.Play(enemy.transform.position, true);
                 previousDied?.Invoke(enemy);
                 _audio.Play(AudioDirector.Sfx.EnemyDeath);
+            };
+
+            Context.EnemyEvents.OnDamaged = (enemy, amount) =>
+            {
+                if (enemy != null && _fx != null) _fx.Play(enemy.transform.position, false);
             };
 
             Context.UnitEvents.OnAttack = unit => _audio.Play(AudioDirector.Sfx.Hit);

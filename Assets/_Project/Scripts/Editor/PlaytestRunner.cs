@@ -39,6 +39,9 @@ namespace RuneDefense.Editor
             Directory.CreateDirectory(OutputFolder);
             EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
 
+            var requestedLevel = ParseLevelArgument();
+            if (requestedLevel >= 0) SaveService.SelectedLevel = requestedLevel;
+
             var runtime = Object.FindAnyObjectByType<GameRuntime>();
             if (runtime == null)
             {
@@ -50,8 +53,7 @@ namespace RuneDefense.Editor
             runtime.InitializeSession();
 
             var hud = Object.FindAnyObjectByType<RuneDefense.UI.DiegeticHud>();
-            if (hud != null) hud.Build();
-            var units = LoadUnits();
+            if (hud != null) hud.Build();            var units = LoadUnits();
             var camera = ResolveCamera();
             Debug.Log($"[Playtest] session built, units={units.Length}, camera={(camera != null ? camera.name : "none")}");
             if (camera != null)
@@ -126,6 +128,18 @@ namespace RuneDefense.Editor
                       $"gameOver={runtime.IsGameOver}");
 
             EditorApplication.Exit(0);
+        }
+
+        private static int ParseLevelArgument()
+        {
+            var args = System.Environment.GetCommandLineArgs();
+            for (var i = 0; i < args.Length - 1; i++)
+            {
+                if (!string.Equals(args[i], "-rdLevel", System.StringComparison.OrdinalIgnoreCase)) continue;
+                if (int.TryParse(args[i + 1], out var level)) return level;
+            }
+
+            return -1;
         }
 
         private static int CountUnits(GameRuntime runtime)

@@ -138,6 +138,9 @@ namespace RuneDefense.Editor
             SetRef(bridge, "gesture", runeGesture);
             SetRef(bridge, "placer", handPlacer);
 
+            AddHandVisual(leftHand, handPlacer, runeGesture);
+            AddHandVisual(rightHand, handPlacer, runeGesture);
+
             // --- Diegetic HUD ------------------------------------------------------
             var hudGo = new GameObject("Hud");
             hudGo.transform.SetParent(board.transform, false);
@@ -262,6 +265,17 @@ namespace RuneDefense.Editor
                 case "StoneGolem": return RuneTemplates.Golem;
                 default: return RuneTemplates.Archer;
             }
+        }
+
+        private static void AddHandVisual((OVRHand hand, OVRSkeleton skeleton) hand, HandPlacer placer,
+            RuneSummonGesture gesture)
+        {
+            if (hand.skeleton == null) return;
+
+            var visual = hand.skeleton.gameObject.AddComponent<HandWireVisual>();
+            SetRef(visual, "hand", hand.hand);
+            SetRef(visual, "placer", placer);
+            SetRef(visual, "gesture", gesture);
         }
 
         private static void SetHandRefs(Object target, string fieldName, OVRHand left, OVRHand right)

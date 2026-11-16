@@ -16,37 +16,37 @@ MonoBehaviour:
   prepTimeSeconds: 13
   groups:
   - enemy: {fileID: 11400000, guid: 33d9ab3c44aaec34399177f2fd47a31f, type: 2}
-    count: 8
-    intervalSeconds: 0.64
+    count: 7
+    intervalSeconds: 0.6956522
     portalIndex: 0
     startDelaySeconds: 0
   - enemy: {fileID: 11400000, guid: 33d9ab3c44aaec34399177f2fd47a31f, type: 2}
-    count: 8
-    intervalSeconds: 0.64
+    count: 7
+    intervalSeconds: 0.6956522
     portalIndex: 1
     startDelaySeconds: 0
   - enemy: {fileID: 11400000, guid: ea8d7afb6c35d584d8bcbe728e4dca02, type: 2}
     count: 2
-    intervalSeconds: 0.96000004
+    intervalSeconds: 1.0434784
     portalIndex: 0
     startDelaySeconds: 0
   - enemy: {fileID: 11400000, guid: ea8d7afb6c35d584d8bcbe728e4dca02, type: 2}
     count: 2
-    intervalSeconds: 0.96000004
+    intervalSeconds: 1.0434784
     portalIndex: 1
     startDelaySeconds: 0
   - enemy: {fileID: 11400000, guid: 8feb885be11aef0438cf30e6924f32e0, type: 2}
     count: 2
-    intervalSeconds: 1.28
+    intervalSeconds: 1.3913044
     portalIndex: 0
     startDelaySeconds: 0
   - enemy: {fileID: 11400000, guid: 8feb885be11aef0438cf30e6924f32e0, type: 2}
     count: 2
-    intervalSeconds: 1.28
+    intervalSeconds: 1.3913044
     portalIndex: 1
     startDelaySeconds: 0
   - enemy: {fileID: 11400000, guid: c435686d59a40b94ca05f817ea7b4cdd, type: 2}
     count: 1
-    intervalSeconds: 0.8
+    intervalSeconds: 0.86956525
     portalIndex: 0
     startDelaySeconds: 0

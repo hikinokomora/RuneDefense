@@ -16,22 +16,22 @@ MonoBehaviour:
   prepTimeSeconds: 13
   groups:
   - enemy: {fileID: 11400000, guid: ea8d7afb6c35d584d8bcbe728e4dca02, type: 2}
-    count: 6
-    intervalSeconds: 0.6875
+    count: 5
+    intervalSeconds: 0.8461539
     portalIndex: 0
     startDelaySeconds: 0
   - enemy: {fileID: 11400000, guid: ea8d7afb6c35d584d8bcbe728e4dca02, type: 2}
-    count: 6
-    intervalSeconds: 0.6875
+    count: 5
+    intervalSeconds: 0.8461539
     portalIndex: 1
     startDelaySeconds: 0
   - enemy: {fileID: 11400000, guid: 8feb885be11aef0438cf30e6924f32e0, type: 2}
-    count: 5
-    intervalSeconds: 0.9375
+    count: 4
+    intervalSeconds: 1.1538461
     portalIndex: 0
     startDelaySeconds: 0
   - enemy: {fileID: 11400000, guid: 8feb885be11aef0438cf30e6924f32e0, type: 2}
-    count: 5
-    intervalSeconds: 0.9375
+    count: 4
+    intervalSeconds: 1.1538461
     portalIndex: 1
     startDelaySeconds: 0

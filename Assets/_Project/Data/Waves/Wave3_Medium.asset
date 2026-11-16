@@ -17,16 +17,16 @@ MonoBehaviour:
   groups:
   - enemy: {fileID: 11400000, guid: 33d9ab3c44aaec34399177f2fd47a31f, type: 2}
     count: 5
-    intervalSeconds: 0.8
+    intervalSeconds: 0.86956525
     portalIndex: 0
     startDelaySeconds: 0
   - enemy: {fileID: 11400000, guid: 33d9ab3c44aaec34399177f2fd47a31f, type: 2}
     count: 5
-    intervalSeconds: 0.8
+    intervalSeconds: 0.86956525
     portalIndex: 1
     startDelaySeconds: 0
   - enemy: {fileID: 11400000, guid: ea8d7afb6c35d584d8bcbe728e4dca02, type: 2}
     count: 2
-    intervalSeconds: 1.12
+    intervalSeconds: 1.2173913
     portalIndex: 0
     startDelaySeconds: 0
