@@ -42,3 +42,8 @@ Unity 6.6 MR Tower Defense for Meta Quest 3 (coursework, defence = APK on a head
 - One public type per file, file name == type name.
 - Data via ScriptableObject, never hardcoded numbers in MonoBehaviours.
 - Gameplay assembly must not reference Meta packages (keep it engine-only).
+
+## Encoding hazard
+- Never rewrite C# files containing Cyrillic with PowerShell (`Set-Content`, `-replace` + write).
+  Windows PowerShell 5.1 reads UTF-8 as ANSI and double-encodes Russian text; the file is silently destroyed.
+  Use the editor/write tool instead. If a file is already broken, it shows `Р“РѕР±...` or `???`.

@@ -1,0 +1,24 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 98657e7fb40628e419e0ef51e0d1070a, type: 3}
+  m_Name: StoneGolem
+  m_EditorClassIdentifier: Assembly-CSharp::RuneDefense.Gameplay.Data.UnitDefinition
+  displayNameRu: "\u041A\u0430\u043C\u0435\u043D\u043D\u044B\u0439 \u0433\u043E\u043B\u0435\u043C"
+  prefab: {fileID: 2138326094006254512, guid: 519bc69fc93f2c24e89a535b2611d473, type: 3}
+  icon: {fileID: 0}
+  manaCost: 80
+  damage: 35
+  rangeCells: 1.4
+  attackIntervalSeconds: 1.6
+  attackKind: 0
+  aoeRadiusCells: 1.4
+  slowFactor: 0

@@ -1,0 +1,24 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 98657e7fb40628e419e0ef51e0d1070a, type: 3}
+  m_Name: FireTotem
+  m_EditorClassIdentifier: Assembly-CSharp::RuneDefense.Gameplay.Data.UnitDefinition
+  displayNameRu: "\u041E\u0433\u043D\u0435\u043D\u043D\u044B\u0439 \u0442\u043E\u0442\u0435\u043C"
+  prefab: {fileID: 5212124185469245667, guid: 8cd3c097314ae334cab54eb6726a975f, type: 3}
+  icon: {fileID: 0}
+  manaCost: 60
+  damage: 8
+  rangeCells: 1
+  attackIntervalSeconds: 0.25
+  attackKind: 1
+  aoeRadiusCells: 1
+  slowFactor: 0
