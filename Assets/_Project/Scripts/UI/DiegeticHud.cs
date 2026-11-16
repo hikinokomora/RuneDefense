@@ -221,7 +221,7 @@ namespace RuneDefense.UI
                 var x = -half + spacing * (i + 1);
                 var stone = GameObject.CreatePrimitive(PrimitiveType.Cube);
                 stone.name = $"ManaStone{i}";
-                Destroy(stone.GetComponent<Collider>());
+                ObjectUtility.Destroy(stone.GetComponent<Collider>());
                 stone.transform.SetParent(transform, false);
                 stone.transform.localPosition = new Vector3(x, 0.008f, borderZ);
                 stone.transform.localScale = new Vector3(0.016f, 0.014f, 0.016f);
@@ -262,7 +262,7 @@ namespace RuneDefense.UI
 
             var plate = GameObject.CreatePrimitive(PrimitiveType.Cube);
             plate.name = "Plate";
-            Destroy(plate.GetComponent<Collider>());
+            ObjectUtility.Destroy(plate.GetComponent<Collider>());
             plate.transform.SetParent(go.transform, false);
             plate.transform.localScale = new Vector3(0.07f, 0.012f, 0.03f);
 
@@ -302,7 +302,7 @@ namespace RuneDefense.UI
                 var x = -half + spacing * (i + 1);
                 var pip = GameObject.CreatePrimitive(PrimitiveType.Cube);
                 pip.name = $"WavePip{i}";
-                Destroy(pip.GetComponent<Collider>());
+                ObjectUtility.Destroy(pip.GetComponent<Collider>());
                 pip.transform.SetParent(transform, false);
                 pip.transform.localPosition = new Vector3(x, 0.042f, -half - 0.035f);
                 pip.transform.localScale = new Vector3(0.02f, 0.008f, 0.012f);
@@ -334,18 +334,7 @@ namespace RuneDefense.UI
 
         private static Material CreateMaterial(string name, Color color, float emission)
         {
-            var shader = Shader.Find("Universal Render Pipeline/Lit");
-            var material = new Material(shader) { name = name };
-            material.SetColor(BaseColorId, color);
-            material.SetFloat("_Smoothness", 0.25f);
-
-            if (emission > 0f)
-            {
-                material.EnableKeyword("_EMISSION");
-                material.SetColor("_EmissionColor", color * emission);
-            }
-
-            return material;
+            return MaterialLibrary.Create(name, color, emission, 0.25f);
         }
 
         private static Font _defaultFont;

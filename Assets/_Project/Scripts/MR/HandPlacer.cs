@@ -133,7 +133,7 @@ namespace RuneDefense.MR
                 _ghost = Instantiate(definition.prefab);
                 _ghost.name = $"Ghost_{definition.name}";
                 var colliders = _ghost.GetComponentsInChildren<Collider>(true);
-                for (var i = 0; i < colliders.Length; i++) Destroy(colliders[i]);
+                for (var i = 0; i < colliders.Length; i++) ObjectUtility.Destroy(colliders[i]);
             }
 
             GrabStarted?.Invoke(definition);
@@ -207,7 +207,7 @@ namespace RuneDefense.MR
         private void ClearGhost()
         {
             Held = null;
-            if (_ghost != null) Destroy(_ghost);
+            if (_ghost != null) ObjectUtility.Destroy(_ghost);
             _ghost = null;
             if (boardView != null) boardView.ClearPreview();
         }

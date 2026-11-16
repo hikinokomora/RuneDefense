@@ -109,6 +109,15 @@ namespace RuneDefense.Editor
 
             Capture(camera, "04_end");
 
+            if (!runtime.IsGameOver)
+            {
+                runtime.DebugForceResult(true);
+                hud?.Refresh();
+                var panel = Object.FindAnyObjectByType<RuneDefense.UI.ResultPanel>();
+                if (panel != null) panel.ShowResult(true);
+                Capture(camera, "05_result");
+            }
+
             var final = runtime.Context;
             Debug.Log($"[Playtest RESULT] crystalHp={final.Crystal?.Hp} " +
                       $"wave={final.Waves.CurrentWaveIndex + 1}/{final.Waves.WaveCount} " +

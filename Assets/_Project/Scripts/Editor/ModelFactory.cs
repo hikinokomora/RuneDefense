@@ -202,6 +202,81 @@ namespace RuneDefense.Editor
                 new Vector3(0.012f, 0.012f, 0.002f), accent);
         }
 
+        // --------------------------------------------------------------- crystal
+
+        /// <summary>Faceted crystal: octahedron body on a small stone base.</summary>
+        public static GameObject CreateCrystal(Material crystal, Material stone)
+        {
+            var root = new GameObject("Crystal");
+            Gem(root, "Gem", new Vector3(0f, 0.05f, 0f), new Vector3(0.034f, 0.09f, 0.034f), crystal);
+            Gem(root, "GemSmall", new Vector3(0.014f, 0.035f, -0.01f), new Vector3(0.012f, 0.03f, 0.012f), crystal);
+            Gem(root, "GemSmall2", new Vector3(-0.012f, 0.03f, 0.012f), new Vector3(0.01f, 0.024f, 0.01f), crystal);
+            var basePlate = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            basePlate.name = "Base";
+            Object.DestroyImmediate(basePlate.GetComponent<Collider>());
+            basePlate.transform.SetParent(root.transform, false);
+            basePlate.transform.localPosition = new Vector3(0f, 0.004f, 0f);
+            basePlate.transform.localScale = new Vector3(0.05f, 0.004f, 0.05f);
+            basePlate.GetComponent<MeshRenderer>().sharedMaterial = stone;
+            return root;
+        }
+
+        private static Mesh _gemMesh;
+
+        private static GameObject Gem(GameObject parent, string name, Vector3 localPosition,
+            Vector3 localScale, Material material)
+        {
+            var go = new GameObject(name);
+            go.AddComponent<MeshFilter>().sharedMesh = GetGemMesh();
+
+            var renderer = go.AddComponent<MeshRenderer>();
+            renderer.sharedMaterial = material;
+            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
+
+            var transform = go.transform;
+            transform.SetParent(parent.transform, false);
+            transform.localPosition = localPosition;
+            transform.localScale = localScale;
+            return go;
+        }
+
+        /// <summary>Octahedron: apex at +0.5, bottom at -0.5, waist radius 0.25.</summary>
+        private static Mesh GetGemMesh()
+        {
+            if (_gemMesh != null) return _gemMesh;
+
+            var vertices = new[]
+            {
+                new Vector3(0f, 0.5f, 0f),
+                new Vector3(0.25f, 0f, 0f),
+                new Vector3(0f, 0f, 0.25f),
+                new Vector3(-0.25f, 0f, 0f),
+                new Vector3(0f, 0f, -0.25f),
+                new Vector3(0f, -0.5f, 0f)
+            };
+
+            var triangles = new[]
+            {
+                0, 2, 1,
+                0, 3, 2,
+                0, 4, 3,
+                0, 1, 4,
+                5, 1, 2,
+                5, 2, 3,
+                5, 3, 4,
+                5, 4, 1
+            };
+
+            var mesh = new Mesh { name = "Gem" };
+            mesh.vertices = vertices;
+            mesh.triangles = triangles;
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            _gemMesh = mesh;
+            return mesh;
+        }
+
         // ----------------------------------------------------------------- helpers
 
         private static Mesh _coneMesh;

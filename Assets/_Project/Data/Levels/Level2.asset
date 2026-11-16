@@ -1,0 +1,47 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: df8487fd50e3cb145923a23a228f4f03, type: 3}
+  m_Name: Level2
+  m_EditorClassIdentifier: Assembly-CSharp::RuneDefense.Gameplay.Data.LevelConfig
+  displayNameRu: "\u041F\u0435\u043F\u0435\u043B\u044C\u043D\u0430\u044F \u043F\u0443\u0441\u0442\u043E\u0448\u044C"
+  gridSize: 7
+  cellSizeMeters: 0.08
+  portalCells:
+  - {x: 0, y: 0}
+  - {x: 6, y: 0}
+  - {x: 6, y: 6}
+  routes:
+  - waypoints:
+    - {x: 0, y: 0}
+    - {x: 3, y: 0}
+    - {x: 3, y: 3}
+  - waypoints:
+    - {x: 6, y: 0}
+    - {x: 6, y: 3}
+    - {x: 3, y: 3}
+  - waypoints:
+    - {x: 6, y: 6}
+    - {x: 3, y: 6}
+    - {x: 3, y: 3}
+  startingMana: 100
+  passiveManaPerSecond: 1
+  crystalHealth: 100
+  earlyStartManaBonus: 10
+  waves:
+  - {fileID: 11400000, guid: 0466b870bdb56c6428f6d9e10399ba59, type: 2}
+  - {fileID: 11400000, guid: 2fceea8b9aaab6944a39accdfe33200f, type: 2}
+  - {fileID: 11400000, guid: e8b935d0e6f984c46a6a2254d25b1e29, type: 2}
+  - {fileID: 11400000, guid: b168fa03b9290b744b417212edbe014b, type: 2}
+  - {fileID: 11400000, guid: 03611917ae94c744ebe6d4dd0aa7c0be, type: 2}
+  - {fileID: 11400000, guid: 615c8cb5e15a2734e948b95c58f67bdb, type: 2}
+  - {fileID: 11400000, guid: 5d14f75f33823ea438f723ad57d505fc, type: 2}
+  - {fileID: 11400000, guid: adc08f702bcf62f4583928422a1b4361, type: 2}

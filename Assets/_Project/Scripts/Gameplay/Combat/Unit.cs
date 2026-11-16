@@ -84,6 +84,18 @@ namespace RuneDefense.Gameplay.Combat
         /// <summary>
         /// Merges another unit of the same definition into this one: level +1, the other unit is released.
         /// </summary>
+        /// <summary>Raises the unit level by one (merge result); returns false at max level.</summary>
+        public bool TryUpgrade()
+        {
+            if (!active || definition == null) return false;
+            if (level >= UnitStats.MaxLevel) return false;
+
+            level++;
+            var scale = 1f + 0.08f * (level - 1);
+            transform.localScale = new Vector3(scale, scale, scale);
+            return true;
+        }
+
         public bool TryMerge(Unit other)
         {
             if (!active || other == null || other == this || !other.active) return false;

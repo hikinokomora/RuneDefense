@@ -1,6 +1,7 @@
 ﻿using System.Collections.Generic;
 using RuneDefense.Gameplay.Core;
 using RuneDefense.Gameplay.Data;
+using RuneDefense.Runtime;
 using UnityEngine;
 
 namespace RuneDefense.Presentation
@@ -18,6 +19,7 @@ namespace RuneDefense.Presentation
         [SerializeField] private Color pathColor = new Color(0.34f, 0.26f, 0.18f);
         [SerializeField] private Color validColor = new Color(0.30f, 1f, 0.62f, 1f);
         [SerializeField] private Color invalidColor = new Color(1f, 0.30f, 0.30f, 1f);
+        [SerializeField] private Color portalColor = new Color(0.62f, 0.36f, 0.95f);
         [SerializeField] private float borderWidth = 0.035f;
 
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
@@ -88,6 +90,39 @@ namespace RuneDefense.Presentation
                     _cellIndex[cellPos] = _cellRenderers.Count;
                     _cellRenderers.Add(tile.GetComponent<Renderer>());
                 }
+            }
+
+            BuildPortals(level);
+        }
+
+        private void BuildPortals(LevelConfig level)
+        {
+            if (level.portalCells == null) return;
+
+            var portalMaterial = CreateLitMaterial(portalColor, 0f, 0.2f, 1.2f);
+            var stoneMaterial = CreateLitMaterial(new Color(0.38f, 0.36f, 0.42f), 0f, 0.1f);
+            var root = new GameObject("Portals").transform;
+            root.SetParent(transform, false);
+
+            for (var i = 0; i < level.portalCells.Length; i++)
+            {
+                var cell = level.portalCells[i];
+                var world = _grid.CellToWorld(cell);
+                var local = transform.InverseTransformPoint(world);
+                local.y = 0f;
+
+                var arch = new GameObject($"Portal_{i}");
+                arch.transform.SetParent(root, false);
+                arch.transform.localPosition = local;
+
+                CreateCube("PillarL", arch.transform, new Vector3(-0.028f, 0.026f, 0f),
+                    new Vector3(0.012f, 0.052f, 0.014f), stoneMaterial);
+                CreateCube("PillarR", arch.transform, new Vector3(0.028f, 0.026f, 0f),
+                    new Vector3(0.012f, 0.052f, 0.014f), stoneMaterial);
+                CreateCube("Lintel", arch.transform, new Vector3(0f, 0.056f, 0f),
+                    new Vector3(0.068f, 0.012f, 0.014f), stoneMaterial);
+                CreateCube("Glow", arch.transform, new Vector3(0f, 0.03f, 0f),
+                    new Vector3(0.046f, 0.042f, 0.003f), portalMaterial);
             }
         }
 
@@ -163,15 +198,9 @@ namespace RuneDefense.Presentation
             return _cubeMesh;
         }
 
-        private static Material CreateLitMaterial(Color color, float metallic, float smoothness)
+        private static Material CreateLitMaterial(Color color, float metallic, float smoothness, float emission = 0f)
         {
-            var shader = Shader.Find("Universal Render Pipeline/Lit");
-            var material = new Material(shader) { name = $"Board_{color}" };
-            material.SetColor(BaseColorId, color);
-            material.SetFloat("_Metallic", metallic);
-            material.SetFloat("_Smoothness", smoothness);
-            material.EnableKeyword("_EMISSION");
-            return material;
+            return MaterialLibrary.Create($"Board_{color}", color, emission, smoothness);
         }
     }
 }

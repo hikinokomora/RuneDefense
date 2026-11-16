@@ -1,4 +1,5 @@
 using RuneDefense.Gameplay.Data;
+using RuneDefense.Runtime;
 using UnityEngine;
 
 namespace RuneDefense.MR
@@ -24,7 +25,7 @@ namespace RuneDefense.MR
         public void BuildVisual()
         {
             for (var i = transform.childCount - 1; i >= 0; i--)
-                Destroy(transform.GetChild(i).gameObject);
+                ObjectUtility.Destroy(transform.GetChild(i).gameObject);
 
             if (definition == null || definition.prefab == null) return;
 
@@ -33,7 +34,7 @@ namespace RuneDefense.MR
             visual.transform.localRotation = Quaternion.identity;
 
             var colliders = visual.GetComponentsInChildren<Collider>(true);
-            for (var i = 0; i < colliders.Length; i++) Destroy(colliders[i]);
+            for (var i = 0; i < colliders.Length; i++) ObjectUtility.Destroy(colliders[i]);
         }
     }
 }

@@ -27,6 +27,11 @@ namespace RuneDefense.Runtime
         [SerializeField] private RuneDefense.MR.SurfacePlacer placer;
         [SerializeField] private bool waitForPlacement = true;
 
+        [Header("Levels")]
+        [SerializeField] private LevelLibrary library;
+
+        public event System.Action<bool> Finished;
+
         public GameContext Context { get; private set; }
         public BoardGrid Grid { get; private set; }
         public bool IsGameOver { get; private set; }
@@ -35,6 +40,7 @@ namespace RuneDefense.Runtime
         private Transform _unitRoot;
         private int _selectedUnit;
         private AudioDirector _audio;
+        private int _levelIndex;
         private readonly System.Collections.Generic.List<Unit> _units = new System.Collections.Generic.List<Unit>(32);
 
         private void Start()
@@ -55,6 +61,12 @@ namespace RuneDefense.Runtime
         /// </summary>
         public void InitializeSession()
         {
+            if (library != null && library.Count > 0)
+            {
+                _levelIndex = library.ClampIndex(SaveService.SelectedLevel);
+                level = library.Get(_levelIndex);
+            }
+
             if (level == null)
             {
                 Debug.LogError("[GameRuntime] level config is not assigned");
@@ -109,6 +121,16 @@ namespace RuneDefense.Runtime
             TickUnits(deltaTime);
         }
 
+#if UNITY_EDITOR
+        /// <summary>Editor-only: ends the session at once so the result panel can be checked headless.</summary>
+        public void DebugForceResult(bool victory)
+        {
+            if (IsGameOver) return;
+            if (victory) HandleVictory();
+            else HandleDefeat();
+        }
+#endif
+
         private void TickUnits(float deltaTime)
         {
             for (var i = _units.Count - 1; i >= 0; i--)
@@ -152,6 +174,24 @@ namespace RuneDefense.Runtime
         public bool TryPlace(UnitDefinition definition, Vector2Int cell)
         {
             if (definition == null || Context == null) return false;
+
+            // Dropping the same unit onto an occupied cell upgrades it instead of failing.
+            if (Grid.TryGetCell(cell, out var occupied) && occupied.state == CellState.Occupied &&
+                occupied.occupant is Unit existing)
+            {
+                if (existing.Definition != definition) return false;
+                if (existing.Level >= UnitStats.MaxLevel) return false;
+                if (!Context.Economy.TrySpend(definition.manaCost)) return false;
+
+                if (existing.TryUpgrade())
+                {
+                    Debug.Log($"[GameRuntime] {definition.displayNameRu} upgraded to level {existing.Level}");
+                    return true;
+                }
+
+                return false;
+            }
+
             if (!Grid.CanPlace(cell)) return false;
             if (!Context.Economy.TrySpend(definition.manaCost))
             {
@@ -170,13 +210,13 @@ namespace RuneDefense.Runtime
             if (unit == null)
             {
                 Debug.LogError($"[GameRuntime] prefab '{definition.prefab.name}' has no Unit component");
-                Destroy(instance);
+                ObjectUtility.Destroy(instance);
                 return false;
             }
 
             if (!Grid.TryOccupy(cell, unit))
             {
-                Destroy(instance);
+                ObjectUtility.Destroy(instance);
                 return false;
             }
 
@@ -190,7 +230,7 @@ namespace RuneDefense.Runtime
             if (unit == null) return;
             _units.Remove(unit);
             if (Grid != null) Grid.Release(unit.Cell);
-            Destroy(unit.gameObject);
+            ObjectUtility.Destroy(unit.gameObject);
         }
 
         private void WireAudio(Crystal crystal)
@@ -229,13 +269,18 @@ namespace RuneDefense.Runtime
         {
             IsGameOver = true;
             _audio?.Play(AudioDirector.Sfx.Victory);
-            Debug.Log($"[GameRuntime] victory: crystal {Context.Crystal?.Hp} HP");
+            var hp = Context.Crystal != null ? Context.Crystal.Hp : 0;
+            SaveService.RecordVictory(_levelIndex, hp, library != null ? library.Count : 1);
+            Debug.Log($"[GameRuntime] victory: crystal {hp} HP, level {_levelIndex + 1}");
+            Finished?.Invoke(true);
         }
 
         private void HandleDefeat()
         {
             IsGameOver = true;
+            _audio?.Play(AudioDirector.Sfx.Defeat);
             Debug.Log("[GameRuntime] defeat: crystal destroyed");
+            Finished?.Invoke(false);
         }
 
         private void HandleDebugInput()

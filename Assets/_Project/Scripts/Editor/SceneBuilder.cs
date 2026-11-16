@@ -22,6 +22,7 @@ namespace RuneDefense.Editor
     {
         private const string ScenePath = "Assets/_Project/Scenes/Bootstrap.unity";
         private const string LevelPath = "Assets/_Project/Data/Levels/Level1.asset";
+        private const string DataFolderRoot = "Assets/_Project/Data";
         private const string CrystalPath = "Assets/_Project/Prefabs/Board/Crystal.prefab";
 
         [MenuItem("Rune Defense/Scenes/Build Bootstrap scene")]
@@ -58,6 +59,15 @@ namespace RuneDefense.Editor
             SetRef(runtime, "crystalPrefab", AssetDatabase.LoadAssetAtPath<Crystal>(CrystalPath));
             SetRef(runtime, "crystalSpawn", crystalSpawn.transform);
             SetRefArray(runtime, "units", LoadUnits());
+
+            var library = app.AddComponent<LevelLibrary>();
+            SetRefArray(library, "levels", new Object[]
+            {
+                AssetDatabase.LoadAssetAtPath<LevelConfig>($"{DataFolderRoot}/Levels/Level1.asset"),
+                AssetDatabase.LoadAssetAtPath<LevelConfig>($"{DataFolderRoot}/Levels/Level2.asset"),
+                AssetDatabase.LoadAssetAtPath<LevelConfig>($"{DataFolderRoot}/Levels/Level3.asset")
+            });
+            SetRef(runtime, "library", library);
             // --- Light -------------------------------------------------------------
             var lightGo = new GameObject("KeyLight");
             var light = lightGo.AddComponent<Light>();
@@ -136,6 +146,14 @@ namespace RuneDefense.Editor
             SetRef(hud, "boardView", boardView);
             SetHandRefs(hud, "hands", leftHand.hand, rightHand.hand);
             SetHandRefs(hud, "skeletons", leftHand.skeleton, rightHand.skeleton);
+
+            var resultGo = new GameObject("ResultPanel");
+            resultGo.transform.SetParent(board.transform, false);
+            var resultPanel = resultGo.AddComponent<ResultPanel>();
+            SetRef(resultPanel, "runtime", runtime);
+            SetRef(resultPanel, "boardView", boardView);
+            SetHandRefs(resultPanel, "hands", leftHand.hand, rightHand.hand);
+            SetHandRefs(resultPanel, "skeletons", leftHand.skeleton, rightHand.skeleton);
 
             // --- Save --------------------------------------------------------------
             Directory.CreateDirectory(Path.GetDirectoryName(ScenePath) ?? "Assets/_Project/Scenes");

@@ -40,6 +40,7 @@ namespace RuneDefense.Editor
         private static void Generate()
         {
             EnsureFolders();
+            EnsureRuntimeMaterial();
 
             var goblinMat = CreateMaterial("Enemy_Goblin", new Color(0.44f, 0.66f, 0.29f));
             var orcMat = CreateMaterial("Enemy_Orc", new Color(0.48f, 0.35f, 0.24f));
@@ -85,13 +86,54 @@ namespace RuneDefense.Editor
                 UnitAttackKind.SingleTarget, 1.4f, 0f);
 
             var waves = CreateWaves(goblinDef, orcDef, wraithDef, trollDef);
-            var level = CreateLevel(waves);
+            var level = CreateLevel(waves, "Level1", "Лесная застава",
+                new[] { new Vector2Int(0, 0), new Vector2Int(6, 6) },
+                new[]
+                {
+                    new[] { new Vector2Int(0, 0), new Vector2Int(3, 0), new Vector2Int(6, 0), new Vector2Int(6, 3), new Vector2Int(3, 3) },
+                    new[] { new Vector2Int(6, 6), new Vector2Int(3, 6), new Vector2Int(0, 6), new Vector2Int(0, 3), new Vector2Int(3, 3) }
+                });
+
+            var wavesMedium = CloneWaves(waves, "Medium", 1.25f);
+            CreateLevel(wavesMedium, "Level2", "Пепельная пустошь",
+                new[] { new Vector2Int(0, 0), new Vector2Int(6, 0), new Vector2Int(6, 6) },
+                new[]
+                {
+                    new[] { new Vector2Int(0, 0), new Vector2Int(3, 0), new Vector2Int(3, 3) },
+                    new[] { new Vector2Int(6, 0), new Vector2Int(6, 3), new Vector2Int(3, 3) },
+                    new[] { new Vector2Int(6, 6), new Vector2Int(3, 6), new Vector2Int(3, 3) }
+                });
+
+            var wavesHard = CloneWaves(waves, "Hard", 1.6f);
+            CreateLevel(wavesHard, "Level3", "Ледяная цитадель",
+                new[] { new Vector2Int(0, 0), new Vector2Int(6, 0), new Vector2Int(0, 6), new Vector2Int(6, 6) },
+                new[]
+                {
+                    new[] { new Vector2Int(0, 0), new Vector2Int(2, 0), new Vector2Int(2, 3), new Vector2Int(3, 3) },
+                    new[] { new Vector2Int(6, 0), new Vector2Int(4, 0), new Vector2Int(4, 3), new Vector2Int(3, 3) },
+                    new[] { new Vector2Int(0, 6), new Vector2Int(2, 6), new Vector2Int(2, 3), new Vector2Int(3, 3) },
+                    new[] { new Vector2Int(6, 6), new Vector2Int(4, 6), new Vector2Int(4, 3), new Vector2Int(3, 3) }
+                });
 
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
 
             Debug.Log($"[Content] generated: 4 enemies, 4 units, {waves.Count} waves, level '{level.name}'");
             if (Application.isBatchMode) EditorApplication.Exit(0);
+        }
+
+        private static void EnsureRuntimeMaterial()
+        {
+            var path = "Assets/Resources/Runtime_Lit.mat";
+            if (AssetDatabase.LoadAssetAtPath<Material>(path) != null) return;
+
+            Directory.CreateDirectory("Assets/Resources");
+            var shader = Shader.Find("Universal Render Pipeline/Lit");
+            var material = new Material(shader) { name = "Runtime_Lit" };
+            material.SetColor("_BaseColor", Color.white);
+            AssetDatabase.CreateAsset(material, path);
+            AssetDatabase.SaveAssets();
+            Debug.Log($"[Content] created {path}");
         }
 
         private static void EnsureFolders()
@@ -159,11 +201,9 @@ namespace RuneDefense.Editor
 
         private static void CreateCrystal(Material material)
         {
-            var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            var stone = AssetDatabase.LoadAssetAtPath<Material>($"{MaterialFolder}/Prop_Metal.mat");
+            var go = ModelFactory.CreateCrystal(material, stone);
             go.name = "Crystal";
-            UnityEngine.Object.DestroyImmediate(go.GetComponent<Collider>());
-            go.GetComponent<MeshRenderer>().sharedMaterial = material;
-            go.transform.localScale = new Vector3(0.035f, 0.09f, 0.035f);
             go.AddComponent<Crystal>();
 
             PrefabUtility.SaveAsPrefabAsset(go, $"{BoardPrefabFolder}/Crystal.prefab");
@@ -271,9 +311,43 @@ namespace RuneDefense.Editor
             return asset;
         }
 
-        private static LevelConfig CreateLevel(List<WaveDefinition> waves)
+        private static List<WaveDefinition> CloneWaves(List<WaveDefinition> source, string suffix, float multiplier)
         {
-            var path = $"{DataFolder}/Levels/Level1.asset";
+            var result = new List<WaveDefinition>(source.Count);
+
+            for (var i = 0; i < source.Count; i++)
+            {
+                var path = $"{DataFolder}/Waves/{source[i].name}_{suffix}.asset";
+                var clone = AssetDatabase.LoadAssetAtPath<WaveDefinition>(path);
+                if (clone == null)
+                {
+                    clone = ScriptableObject.CreateInstance<WaveDefinition>();
+                    AssetDatabase.CreateAsset(clone, path);
+                }
+
+                clone.displayNameRu = source[i].displayNameRu;
+                clone.prepTimeSeconds = Mathf.Max(8f, source[i].prepTimeSeconds - 2f);
+                clone.groups = new List<WaveGroup>(source[i].groups.Count);
+
+                for (var g = 0; g < source[i].groups.Count; g++)
+                {
+                    var group = source[i].groups[g];
+                    group.count = Mathf.Max(1, Mathf.RoundToInt(group.count * multiplier));
+                    group.intervalSeconds = Mathf.Max(0.4f, group.intervalSeconds / multiplier);
+                    clone.groups.Add(group);
+                }
+
+                EditorUtility.SetDirty(clone);
+                result.Add(clone);
+            }
+
+            return result;
+        }
+
+        private static LevelConfig CreateLevel(List<WaveDefinition> waves, string assetName, string displayName,
+            Vector2Int[] portals, Vector2Int[][] routes)
+        {
+            var path = $"{DataFolder}/Levels/{assetName}.asset";
             var level = AssetDatabase.LoadAssetAtPath<LevelConfig>(path);
             if (level == null)
             {
@@ -281,36 +355,18 @@ namespace RuneDefense.Editor
                 AssetDatabase.CreateAsset(level, path);
             }
 
-            level.displayNameRu = "Лесная застава";
+            level.displayNameRu = displayName;
             level.gridSize = 7;
             level.cellSizeMeters = 0.08f;
             level.startingMana = 100;
             level.passiveManaPerSecond = 1.0f;
             level.crystalHealth = 100;
             level.earlyStartManaBonus = 10;
+            level.portalCells = portals;
 
-            level.portalCells = new[] { new Vector2Int(0, 0), new Vector2Int(6, 6) };
-            level.routes = new List<LevelConfig.RouteDefinition>
-            {
-                // Portal A: along the near edge, then up the right side into the crystal.
-                new LevelConfig.RouteDefinition
-                {
-                    waypoints = new[]
-                    {
-                        new Vector2Int(0, 0), new Vector2Int(3, 0), new Vector2Int(6, 0),
-                        new Vector2Int(6, 3), new Vector2Int(3, 3)
-                    }
-                },
-                // Portal B: along the far edge, then down the left side into the crystal.
-                new LevelConfig.RouteDefinition
-                {
-                    waypoints = new[]
-                    {
-                        new Vector2Int(6, 6), new Vector2Int(3, 6), new Vector2Int(0, 6),
-                        new Vector2Int(0, 3), new Vector2Int(3, 3)
-                    }
-                }
-            };
+            level.routes = new List<LevelConfig.RouteDefinition>(routes.Length);
+            for (var i = 0; i < routes.Length; i++)
+                level.routes.Add(new LevelConfig.RouteDefinition { waypoints = routes[i] });
 
             level.waves = new List<WaveDefinition>(waves);
             EditorUtility.SetDirty(level);
