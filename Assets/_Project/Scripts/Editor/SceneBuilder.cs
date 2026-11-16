@@ -165,6 +165,14 @@ namespace RuneDefense.Editor
             SetRef(hints, "placer", handPlacer);
             SetRefArray(hints, "shelfItems", shelfItems);
 
+            var desktopGo = new GameObject("DesktopHandDriver");
+            desktopGo.transform.SetParent(app.transform, false);
+            var desktop = desktopGo.AddComponent<DesktopHandDriver>();
+            SetRef(desktop, "boardView", boardView);
+            SetRef(desktop, "placer", handPlacer);
+            SetRef(desktop, "gesture", runeGesture);
+            SetRef(desktop, "targetCamera", camera);
+
             // --- Save --------------------------------------------------------------
             Directory.CreateDirectory(Path.GetDirectoryName(ScenePath) ?? "Assets/_Project/Scenes");
             EditorSceneManager.SaveScene(scene, ScenePath);

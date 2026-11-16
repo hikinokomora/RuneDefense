@@ -107,7 +107,9 @@ namespace RuneDefense.MR
                 var item = shelfItems[i];
                 if (item == null || item.Definition == null) continue;
 
-                var distance = Vector3.Distance(tipPosition, item.transform.position);
+                var delta = tipPosition - item.transform.position;
+                delta.y = 0f;
+                var distance = delta.magnitude;
                 if (distance > bestDistance) continue;
                 bestDistance = distance;
                 closest = item;
@@ -202,6 +204,25 @@ namespace RuneDefense.MR
         {
             Held = null;
             ClearGhost();
+        }
+
+        /// <summary>Desktop testing: pinch started at a world point (mouse driver).</summary>
+        public void DesktopPinchDown(Vector3 worldPoint)
+        {
+            if (IsHolding) return;
+            TryGrabShelfItem(worldPoint);
+        }
+
+        /// <summary>Desktop testing: pinch moved to a world point.</summary>
+        public void DesktopPinchMove(Vector3 worldPoint)
+        {
+            if (IsHolding) UpdateGhost(worldPoint);
+        }
+
+        /// <summary>Desktop testing: pinch released at a world point.</summary>
+        public void DesktopPinchUp(Vector3 worldPoint)
+        {
+            if (IsHolding) Release(worldPoint);
         }
 
         private void ClearGhost()
