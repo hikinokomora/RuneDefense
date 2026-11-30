@@ -18,16 +18,11 @@ MonoBehaviour:
   - enemy: {fileID: 11400000, guid: 33d9ab3c44aaec34399177f2fd47a31f, type: 2}
     count: 8
     intervalSeconds: 0.61538464
-    portalIndex: 0
+    portalIndex: 3
     startDelaySeconds: 0
   - enemy: {fileID: 11400000, guid: 33d9ab3c44aaec34399177f2fd47a31f, type: 2}
     count: 8
     intervalSeconds: 0.61538464
-    portalIndex: 1
-    startDelaySeconds: 0
-  - enemy: {fileID: 11400000, guid: ea8d7afb6c35d584d8bcbe728e4dca02, type: 2}
-    count: 3
-    intervalSeconds: 0.923077
     portalIndex: 0
     startDelaySeconds: 0
   - enemy: {fileID: 11400000, guid: ea8d7afb6c35d584d8bcbe728e4dca02, type: 2}
@@ -35,18 +30,23 @@ MonoBehaviour:
     intervalSeconds: 0.923077
     portalIndex: 1
     startDelaySeconds: 0
-  - enemy: {fileID: 11400000, guid: 8feb885be11aef0438cf30e6924f32e0, type: 2}
+  - enemy: {fileID: 11400000, guid: ea8d7afb6c35d584d8bcbe728e4dca02, type: 2}
     count: 3
-    intervalSeconds: 1.2307693
-    portalIndex: 0
+    intervalSeconds: 0.923077
+    portalIndex: 2
     startDelaySeconds: 0
   - enemy: {fileID: 11400000, guid: 8feb885be11aef0438cf30e6924f32e0, type: 2}
     count: 3
     intervalSeconds: 1.2307693
-    portalIndex: 1
+    portalIndex: 3
+    startDelaySeconds: 0
+  - enemy: {fileID: 11400000, guid: 8feb885be11aef0438cf30e6924f32e0, type: 2}
+    count: 3
+    intervalSeconds: 1.2307693
+    portalIndex: 0
     startDelaySeconds: 0
   - enemy: {fileID: 11400000, guid: c435686d59a40b94ca05f817ea7b4cdd, type: 2}
     count: 1
     intervalSeconds: 0.7692308
-    portalIndex: 0
+    portalIndex: 1
     startDelaySeconds: 0

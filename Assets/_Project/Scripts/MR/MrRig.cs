@@ -50,7 +50,8 @@ namespace RuneDefense.MR
 
             passthroughLayer.hidden = false;
             passthroughLayer.textureOpacity = passthroughOpacity;
-            OVRManager.instance.isInsightPassthroughEnabled = true;
+            var manager = OVRManager.instance != null ? OVRManager.instance : cameraRig.GetComponent<OVRManager>();
+            if (manager != null) manager.isInsightPassthroughEnabled = true;
         }
 
         private OVRCameraRig FindCameraRig()

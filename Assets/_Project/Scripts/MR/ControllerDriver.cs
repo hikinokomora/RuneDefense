@@ -46,7 +46,7 @@ namespace RuneDefense.MR
             bool hit = plane.Raycast(ray, out float distance);
             var point = hit ? ray.GetPoint(distance) : ray.GetPoint(1f);
             _line.positionCount = 2; _line.SetPosition(0, ray.origin); _line.SetPosition(1, point);
-            if (!surface.IsPlaced) { if (down) surface.Confirm(); return; }
+            if (!surface.IsPlaced) { surface.AimWithRay(ray); if (down) surface.Confirm(); return; }
             if (down && DiegeticButton.TryPressRay(ray)) return;
             if (down && runtime.CanInteract) _placer.BeginHold(runtime.Definitions[_selected]);
             if (trigger && hit) _placer.DesktopPinchMove(point + Vector3.up * .03f);

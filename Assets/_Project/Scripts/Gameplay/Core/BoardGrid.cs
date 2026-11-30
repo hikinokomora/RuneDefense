@@ -39,7 +39,9 @@ namespace RuneDefense.Gameplay.Core
             if (level == null) throw new ArgumentNullException(nameof(level));
 
             size = Mathf.Max(1, level.gridSize);
-            cellSize = level.cellSizeMeters > MinCellSize ? level.cellSizeMeters : 0.08f;
+            // The board root may be scaled (small table), cell size is in world metres.
+            float rootScale = root != null ? root.lossyScale.x : 1f;
+            cellSize = (level.cellSizeMeters > MinCellSize ? level.cellSizeMeters : 0.08f) * rootScale;
 
             Vector3 rootPosition = root != null ? root.position : Vector3.zero;
             Vector3 rootRight = root != null ? root.right : Vector3.right;

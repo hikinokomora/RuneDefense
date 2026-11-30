@@ -91,6 +91,7 @@ namespace RuneDefense.Editor
             cameraGo.transform.position = new Vector3(0f, 1.45f, -0.55f);
             cameraGo.transform.LookAt(board.transform.position + Vector3.up * 0.02f);
             cameraGo.AddComponent<PreviewCameraGate>();
+            cameraGo.AddComponent<AudioListener>();
 
             // --- XR rig ------------------------------------------------------------
             var xrRoot = new GameObject("XR");
@@ -99,6 +100,17 @@ namespace RuneDefense.Editor
             var rig = rigGo.AddComponent<OVRCameraRig>();
             var manager = rigGo.AddComponent<OVRManager>();
             manager.trackingOriginType = OVRManager.TrackingOrigin.FloorLevel;
+            // Same fixes the Meta Project Setup Tool applies, so a rebuild does not undo them.
+            manager.isInsightPassthroughEnabled = true;
+            foreach (var rigCamera in rigGo.GetComponentsInChildren<Camera>(true))
+            {
+                rigCamera.clearFlags = CameraClearFlags.SolidColor;
+                rigCamera.backgroundColor = Color.clear;
+            }
+
+            // The rig does not add a listener; without one the headset build is silent.
+            if (rig.centerEyeAnchor != null && rig.centerEyeAnchor.GetComponent<AudioListener>() == null)
+                rig.centerEyeAnchor.gameObject.AddComponent<AudioListener>();
             var passthrough = rigGo.AddComponent<OVRPassthroughLayer>();
             var mrRig = rigGo.AddComponent<MrRig>();
             SetRef(mrRig, "cameraRig", rig);
@@ -108,8 +120,8 @@ namespace RuneDefense.Editor
             tracker.transform.SetParent(xrRoot.transform, false);
             var envRaycast = tracker.AddComponent<Meta.XR.EnvironmentRaycastManager>();
 
+            // Outside the XR root (disabled on desktop) and outside App (moved onto the confirmed pose).
             var placerGo = new GameObject("SurfacePlacer");
-            placerGo.transform.SetParent(xrRoot.transform, false);
             var placer = placerGo.AddComponent<SurfacePlacer>();
             SetRef(placer, "rig", mrRig);
             SetRef(placer, "environmentRaycast", envRaycast);
@@ -123,13 +135,9 @@ namespace RuneDefense.Editor
             SetRef(placer, "leftHand", leftHand.hand);
             SetRef(placer, "rightHand", rightHand.hand);
             SetRef(placer, "aimSource", rig.centerEyeAnchor);
-            var placementGhost = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            placementGhost.name = "PlacementGhost";
-            Object.DestroyImmediate(placementGhost.GetComponent<Collider>());
-            placementGhost.transform.SetParent(xrRoot.transform, false);
-            placementGhost.transform.localScale = new Vector3(0.63f, 0.006f, 0.63f);
-            placementGhost.GetComponent<Renderer>().sharedMaterial = AssetDatabase.LoadAssetAtPath<Material>(
-                "Assets/_Project/Art/Materials/Crystal.mat");
+            // Frame and labels are built by SurfacePlacer at runtime.
+            var placementGhost = new GameObject("PlacementGhost");
+            placementGhost.transform.SetParent(placerGo.transform, false);
             SetRef(placer, "ghost", placementGhost.transform);
             app.AddComponent<RuntimeResources>();
             var controller = summonController(app, rig, placer, runtime);
@@ -190,6 +198,7 @@ namespace RuneDefense.Editor
             SetRef(desktop, "gesture", runeGesture);
             SetRef(desktop, "targetCamera", camera);
             SetRef(desktop, "runtime", runtime);
+            SetRef(desktop, "surface", placer);
 
             // --- Save --------------------------------------------------------------
             Directory.CreateDirectory(Path.GetDirectoryName(ScenePath) ?? "Assets/_Project/Scenes");
@@ -198,6 +207,9 @@ namespace RuneDefense.Editor
             AssetDatabase.SaveAssets();
 
             Debug.Log($"[SceneBuilder] saved {ScenePath}");
+            var errors = new List<string>();
+            ContentValidator.ValidateScene(ScenePath, errors);
+            ContentValidator.Report(errors);
             if (Application.isBatchMode) EditorApplication.Exit(0);
         }
 

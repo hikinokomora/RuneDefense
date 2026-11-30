@@ -20,9 +20,6 @@ namespace RuneDefense.Runtime
         [SerializeField] private Transform crystalSpawn;
         [SerializeField] private UnitDefinition[] units = new UnitDefinition[4];
 
-        [Header("Debug input (editor / PC)")]
-        [SerializeField] private bool debugInputEnabled = true;
-
         [Header("MR placement gate")]
         [SerializeField] private RuneDefense.MR.SurfacePlacer placer;
         [SerializeField] private bool waitForPlacement = true;
@@ -67,7 +64,7 @@ namespace RuneDefense.Runtime
 
         private void Start()
         {
-            if (waitForPlacement && placer != null && Application.platform == RuntimePlatform.Android)
+            if (waitForPlacement && placer != null && placer.RequiresPlacement && !placer.IsPlaced)
             {
                 placer.BoardPlaced += _ => InitializeSession();
                 Debug.Log("[GameRuntime] waiting for board placement");

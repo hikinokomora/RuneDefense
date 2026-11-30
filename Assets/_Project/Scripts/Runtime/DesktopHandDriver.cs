@@ -7,6 +7,11 @@ using UnityEngine.InputSystem;
 
 namespace RuneDefense.Runtime
 {
+    /// <summary>
+    /// Mouse and keyboard stand-in for hands in the desktop editor: aims and confirms the board,
+    /// presses buttons, carries figurines (press, drag, release) and fakes runes with keys 1-4.
+    /// Disabled on the headset.
+    /// </summary>
     public sealed class DesktopHandDriver : MonoBehaviour
     {
         [SerializeField] private Camera targetCamera;
@@ -14,12 +19,37 @@ namespace RuneDefense.Runtime
         [SerializeField] private HandPlacer placer;
         [SerializeField] private RuneSummonGesture gesture;
         [SerializeField] private GameRuntime runtime;
+        [SerializeField] private SurfacePlacer surface;
         private bool _dragging;
-        private void Awake() { if (Application.platform == RuntimePlatform.Android) enabled = false; }
+
+        private void Awake()
+        {
+            if (Application.platform == RuntimePlatform.Android)
+            {
+                enabled = false;
+                return;
+            }
+
+            // Keeps play mode running while the editor window is not focused.
+            Application.runInBackground = true;
+        }
+
         private void Update()
         {
             if (runtime == null || targetCamera == null || boardView == null) return;
+            var mouse = Mouse.current;
             var keys = Keyboard.current;
+            var ray = mouse != null ? targetCamera.ScreenPointToRay(mouse.position.ReadValue()) : default;
+
+            if (surface != null && surface.RequiresPlacement && !surface.IsPlaced)
+            {
+                if (mouse != null) surface.AimWithRay(ray);
+                if ((mouse != null && mouse.leftButton.wasPressedThisFrame) ||
+                    (keys != null && keys.enterKey.wasPressedThisFrame))
+                    surface.Confirm();
+                return;
+            }
+
             if (keys != null)
             {
                 if (keys.digit1Key.wasPressedThisFrame) placer.SummonByRune(RuneTemplates.Archer);
@@ -31,14 +61,14 @@ namespace RuneDefense.Runtime
                 if (keys.pKey.wasPressedThisFrame) runtime.TogglePause();
                 if (keys.rKey.wasPressedThisFrame) runtime.RestartLevel(runtime.LevelIndex);
             }
-            var mouse = Mouse.current;
+
             if (mouse == null) return;
-            Ray ray = targetCamera.ScreenPointToRay(mouse.position.ReadValue());
             if (mouse.leftButton.wasPressedThisFrame && DiegeticButton.TryPressRay(ray)) return;
-            var plane = new Plane(boardView.transform.up, boardView.transform.position + boardView.transform.up * 0.08f);
+            // Same plane HandPlacer projects the fingertip onto, so the drop cell is under the cursor.
+            var plane = new Plane(boardView.transform.up, boardView.transform.TransformPoint(HandPlacer.SurfaceLocalPoint));
             bool hit = plane.Raycast(ray, out float distance);
             Vector3 point = hit ? ray.GetPoint(distance) : Vector3.zero;
-            if (mouse.leftButton.wasPressedThisFrame && hit) { _dragging = true; placer.DesktopPinchDown(point); }
+            if (mouse.leftButton.wasPressedThisFrame && placer.DesktopGrab(ray)) _dragging = true;
             if (_dragging && hit) placer.DesktopPinchMove(point);
             if (mouse.leftButton.wasReleasedThisFrame && _dragging)
             {

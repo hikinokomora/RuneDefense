@@ -35,7 +35,7 @@ namespace RuneDefense.Presentation
         private BoardGrid _grid;
         private Transform _cellsRoot;
         private Transform _visualRoot;
-        private readonly MaterialPropertyBlock _previewBlock = new MaterialPropertyBlock();
+        private MaterialPropertyBlock _previewBlock;
         private float _cellSize;
 
         public float BoardSizeMeters { get; private set; }
@@ -146,6 +146,7 @@ namespace RuneDefense.Presentation
             if (cells == null) return;
 
             var color = valid ? validColor : invalidColor;
+            if (_previewBlock == null) _previewBlock = new MaterialPropertyBlock();
             var block = _previewBlock;
 
             for (var i = 0; i < cells.Count; i++)

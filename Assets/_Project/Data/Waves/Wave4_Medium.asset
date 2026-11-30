@@ -28,5 +28,5 @@ MonoBehaviour:
   - enemy: {fileID: 11400000, guid: ea8d7afb6c35d584d8bcbe728e4dca02, type: 2}
     count: 3
     intervalSeconds: 1.1304348
-    portalIndex: 1
+    portalIndex: 2
     startDelaySeconds: 0

@@ -34,6 +34,15 @@ namespace RuneDefense.Editor
                 return;
             }
 
+            var contentErrors = ContentValidator.ValidateAll();
+            if (contentErrors.Count > 0)
+            {
+                ContentValidator.Report(contentErrors);
+                Debug.LogError("[Build] aborted: content validation failed");
+                if (Application.isBatchMode) EditorApplication.Exit(5);
+                return;
+            }
+
             EditorUserBuildSettings.buildAppBundle = false;
             Directory.CreateDirectory(Path.GetDirectoryName(OutputApk) ?? "Builds");
 

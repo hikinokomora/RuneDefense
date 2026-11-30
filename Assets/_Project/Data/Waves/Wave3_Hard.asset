@@ -18,12 +18,12 @@ MonoBehaviour:
   - enemy: {fileID: 11400000, guid: 33d9ab3c44aaec34399177f2fd47a31f, type: 2}
     count: 5
     intervalSeconds: 0.7692308
-    portalIndex: 0
+    portalIndex: 2
     startDelaySeconds: 0
   - enemy: {fileID: 11400000, guid: 33d9ab3c44aaec34399177f2fd47a31f, type: 2}
     count: 5
     intervalSeconds: 0.7692308
-    portalIndex: 1
+    portalIndex: 3
     startDelaySeconds: 0
   - enemy: {fileID: 11400000, guid: ea8d7afb6c35d584d8bcbe728e4dca02, type: 2}
     count: 3

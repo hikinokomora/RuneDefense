@@ -42,32 +42,19 @@ namespace RuneDefense.Editor
             EnsureFolders();
             EnsureRuntimeMaterial();
 
-            var goblinMat = CreateMaterial("Enemy_Goblin", new Color(0.44f, 0.66f, 0.29f));
-            var orcMat = CreateMaterial("Enemy_Orc", new Color(0.48f, 0.35f, 0.24f));
-            var wraithMat = CreateMaterial("Enemy_Wraith", new Color(0.71f, 0.66f, 0.88f), 0.35f);
-            var trollMat = CreateMaterial("Enemy_Troll", new Color(0.54f, 0.42f, 0.31f));
-            var archerMat = CreateMaterial("Unit_Archer", new Color(0.30f, 0.55f, 0.24f));
-            var frostMat = CreateMaterial("Unit_Frost", new Color(0.50f, 0.89f, 0.88f), 0.45f);
-            var fireMat = CreateMaterial("Unit_Fire", new Color(1.00f, 0.48f, 0.10f), 0.55f);
-            var golemMat = CreateMaterial("Unit_Golem", new Color(0.55f, 0.55f, 0.55f));
-            var woodMat = CreateMaterial("Prop_Wood", new Color(0.48f, 0.32f, 0.20f));
-            var metalMat = CreateMaterial("Prop_Metal", new Color(0.72f, 0.73f, 0.78f));
-            var leatherMat = CreateMaterial("Prop_Leather", new Color(0.42f, 0.28f, 0.18f));
-            var crystalMat = CreateMaterial("Crystal", new Color(0.18f, 0.62f, 0.95f), 0.7f);
+            // Models are the Blender miniatures in Art/Models/Miniatures (Tools/art/create_miniatures.py),
+            // one shared palette material; meshes are FBX sub-assets, so prefabs never hold scene-only meshes.
+            var goblin = CreateEnemy("Goblin");
+            var orc = CreateEnemy("Orc");
+            var wraith = CreateEnemy("Wraith");
+            var troll = CreateEnemy("Troll");
 
-            ModelFactory.SetCommonMaterials(woodMat, metalMat, leatherMat);
+            var archer = CreateUnit("Archer");
+            var frost = CreateUnit("FrostSpirit");
+            var fire = CreateUnit("FireTotem");
+            var golem = CreateUnit("StoneGolem");
 
-            var goblin = CreateEnemy("Goblin", ModelFactory.EnemyKind.Goblin, goblinMat, leatherMat);
-            var orc = CreateEnemy("Orc", ModelFactory.EnemyKind.Orc, orcMat, leatherMat);
-            var wraith = CreateEnemy("Wraith", ModelFactory.EnemyKind.Wraith, wraithMat, frostMat);
-            var troll = CreateEnemy("Troll", ModelFactory.EnemyKind.Troll, trollMat, leatherMat);
-
-            var archer = CreateUnit("Archer", ModelFactory.UnitKind.Archer, leatherMat, archerMat);
-            var frost = CreateUnit("FrostSpirit", ModelFactory.UnitKind.FrostSpirit, frostMat, frostMat);
-            var fire = CreateUnit("FireTotem", ModelFactory.UnitKind.FireTotem, woodMat, fireMat);
-            var golem = CreateUnit("StoneGolem", ModelFactory.UnitKind.StoneGolem, golemMat, metalMat);
-
-            CreateCrystal(crystalMat);
+            CreateCrystal();
             var portal = MiniatureAssets.Create("Portal");
             PrefabUtility.SaveAsPrefabAsset(portal, BoardPrefabFolder + "/Portal.prefab");
             UnityEngine.Object.DestroyImmediate(portal);
@@ -128,15 +115,20 @@ namespace RuneDefense.Editor
         private static void EnsureRuntimeMaterial()
         {
             var path = "Assets/Resources/Runtime_Lit.mat";
-            if (AssetDatabase.LoadAssetAtPath<Material>(path) != null) return;
+            var material = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (material == null)
+            {
+                Directory.CreateDirectory("Assets/Resources");
+                material = new Material(Shader.Find("Universal Render Pipeline/Lit")) { name = "Runtime_Lit" };
+                material.SetColor("_BaseColor", Color.white);
+                AssetDatabase.CreateAsset(material, path);
+                Debug.Log($"[Content] created {path}");
+            }
 
-            Directory.CreateDirectory("Assets/Resources");
-            var shader = Shader.Find("Universal Render Pipeline/Lit");
-            var material = new Material(shader) { name = "Runtime_Lit" };
-            material.SetColor("_BaseColor", Color.white);
-            AssetDatabase.CreateAsset(material, path);
-            AssetDatabase.SaveAssets();
-            Debug.Log($"[Content] created {path}");
+            // Runtime clones are drawn with DrawMeshInstanced (hands); a material in the build must use
+            // instancing, otherwise URP strips the instanced shader variant from the player.
+            material.enableInstancing = true;
+            EditorUtility.SetDirty(material);
         }
 
         private static void EnsureFolders()
@@ -152,34 +144,7 @@ namespace RuneDefense.Editor
             }
         }
 
-        private static Material CreateMaterial(string name, Color color, float emission = 0f)
-        {
-            var path = $"{MaterialFolder}/{name}.mat";
-            var shader = Shader.Find("Universal Render Pipeline/Lit");
-            var material = AssetDatabase.LoadAssetAtPath<Material>(path);
-            if (material == null)
-            {
-                material = new Material(shader) { name = name };
-                AssetDatabase.CreateAsset(material, path);
-            }
-
-            material.shader = shader;
-            material.enableInstancing = true;
-            material.SetColor("_BaseColor", color);
-            material.SetFloat("_Metallic", 0f);
-            material.SetFloat("_Smoothness", 0.2f);
-
-            if (emission > 0f)
-            {
-                material.EnableKeyword("_EMISSION");
-                material.SetColor("_EmissionColor", color * emission);
-            }
-
-            EditorUtility.SetDirty(material);
-            return material;
-        }
-
-        private static GameObject CreateEnemy(string name, ModelFactory.EnemyKind kind, Material body, Material accent)
+        private static GameObject CreateEnemy(string name)
         {
             var go = MiniatureAssets.Create(name);
             go.name = name;
@@ -191,7 +156,7 @@ namespace RuneDefense.Editor
             return prefab;
         }
 
-        private static GameObject CreateUnit(string name, ModelFactory.UnitKind kind, Material body, Material accent)
+        private static GameObject CreateUnit(string name)
         {
             var go = MiniatureAssets.Create(name);
             go.name = name;
@@ -203,9 +168,8 @@ namespace RuneDefense.Editor
             return prefab;
         }
 
-        private static void CreateCrystal(Material material)
+        private static void CreateCrystal()
         {
-            var stone = AssetDatabase.LoadAssetAtPath<Material>($"{MaterialFolder}/Prop_Metal.mat");
             var go = MiniatureAssets.Create("Crystal");
             go.name = "Crystal";
             go.AddComponent<Crystal>();

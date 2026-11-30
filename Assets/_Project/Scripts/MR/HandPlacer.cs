@@ -17,6 +17,8 @@ namespace RuneDefense.MR
         [SerializeField] private OVRSkeleton[] skeletons = new OVRSkeleton[2];
         [SerializeField] private ShelfItem[] shelfItems = new ShelfItem[4];
         [SerializeField] private float shelfGrabRadiusMeters = .065f;
+        /// <summary>Board-local point on the playing surface; fingertips and pointers are projected onto it.</summary>
+        public static readonly Vector3 SurfaceLocalPoint = new Vector3(0f, .004f, 0f);
         public event Action<UnitDefinition> UnitPlaced;
         public event Action<UnitDefinition> GrabStarted;
         public UnitDefinition Held { get; private set; }
@@ -111,7 +113,7 @@ namespace RuneDefense.MR
             if (runtime.Grid == null || boardRoot == null) return false;
             var local = boardRoot.InverseTransformPoint(tip);
             if (local.y < -.02f || local.y > .40f) return false;
-            world = boardRoot.TransformPoint(new Vector3(local.x, .004f, local.z));
+            world = boardRoot.TransformPoint(new Vector3(local.x, SurfaceLocalPoint.y, local.z));
             cell = runtime.Grid.WorldToCell(world);
             return runtime.Grid.TryGetCell(cell, out _);
         }
@@ -147,7 +149,27 @@ namespace RuneDefense.MR
             _ghost = null;
             if (boardView != null) boardView.ClearPreview();
         }
-        public void DesktopPinchDown(Vector3 world) { if (!IsHolding) TryGrab(world, -1); }
+        /// <summary>Picks the shelf figurine closest to a pointer ray (mouse, controller).</summary>
+        public bool DesktopGrab(Ray ray)
+        {
+            if (IsHolding) return false;
+            ShelfItem best = null;
+            float closest = shelfGrabRadiusMeters;
+            for (int i = 0; i < shelfItems.Length; i++)
+            {
+                var item = shelfItems[i];
+                if (item == null) continue;
+                var center = item.transform.position + boardRoot.up * .03f;
+                var along = Vector3.Dot(center - ray.origin, ray.direction);
+                if (along <= 0f) continue;
+                float d = Vector3.Distance(center, ray.GetPoint(along));
+                if (d >= closest) continue;
+                closest = d; best = item;
+            }
+            if (best == null) return false;
+            BeginHold(best.Definition, -1);
+            return IsHolding;
+        }
         public void DesktopPinchMove(Vector3 world) { if (IsHolding) UpdateGhost(world); }
         public void DesktopPinchUp(Vector3 world) { if (IsHolding) Release(world); }
         public void SummonByRune(string runeName)
