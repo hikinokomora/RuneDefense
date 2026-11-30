@@ -20,4 +20,4 @@
 | 1 | N05 правки Project Setup Tool в генераторе | done | `SceneBuilder`: passthrough в OVRManager, прозрачный фон камер рига | — |
 | 1 | Нет `AudioListener` в сцене (APK без звука) | done | `SceneBuilder` добавляет listener на CenterEye и превью-камеру; предупреждение исчезло | — |
 | 1 | Валидатор контента перед сборкой (I16, часть) | partial | `ContentValidator` + вызов в `BuildScript` | искусственная поломка — Фаза 4 |
-| 1 | APK из текущего HEAD | — | — | — |
+| 1 | APK из текущего HEAD | partial | `docs/BUILD.md`: `efb37b9`, 57 727 560 Б, `result=Succeeded errors=0` | запуск на Quest по чеклисту `docs/BUILD.md` (человек) |
