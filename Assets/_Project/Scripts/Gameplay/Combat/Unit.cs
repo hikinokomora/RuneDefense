@@ -161,7 +161,7 @@ namespace RuneDefense.Gameplay.Combat
             float damage = UnitStats.Damage(definition, level);
             if (damage <= 0f || registry == null) return;
 
-            float aoeMeters = Mathf.Max(0f, definition.aoeRadiusCells) * cellSize;
+            float aoeMeters = UnitStats.Radius(definition, level) * cellSize;
             float sqrRadius = aoeMeters * aoeMeters;
             List<Enemy> enemies = registry.Active;
             bool hitAny = false;

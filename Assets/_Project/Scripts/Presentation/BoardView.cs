@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using RuneDefense.Gameplay.Core;
 using RuneDefense.Gameplay.Data;
 using RuneDefense.Runtime;
@@ -22,6 +22,7 @@ namespace RuneDefense.Presentation
         [SerializeField] private Color portalColor = new Color(0.62f, 0.36f, 0.95f);
         [SerializeField] private float borderWidth = 0.035f;
 
+        [SerializeField] private GameObject portalPrefab;
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
         private static readonly int EmissionColorId = Shader.PropertyToID("_EmissionColor");
 
@@ -33,6 +34,8 @@ namespace RuneDefense.Presentation
         private Material _pathMaterial;
         private BoardGrid _grid;
         private Transform _cellsRoot;
+        private Transform _visualRoot;
+        private readonly MaterialPropertyBlock _previewBlock = new MaterialPropertyBlock();
         private float _cellSize;
 
         public float BoardSizeMeters { get; private set; }
@@ -47,6 +50,8 @@ namespace RuneDefense.Presentation
             ThicknessMeters = 0.03f;
 
             ClearOldVisuals();
+            _visualRoot = new GameObject("Geometry").transform;
+            _visualRoot.SetParent(transform, false);
 
             var woodMaterial = CreateLitMaterial(woodColor, 0f, 0.15f);
             var borderMaterial = CreateLitMaterial(borderColor, 0f, 0.1f);
@@ -55,22 +60,22 @@ namespace RuneDefense.Presentation
 
             var half = BoardSizeMeters * 0.5f;
             var slabSize = new Vector3(BoardSizeMeters + borderWidth * 2f, ThicknessMeters, BoardSizeMeters + borderWidth * 2f);
-            var slab = CreateCube("Slab", transform, Vector3.down * (ThicknessMeters * 0.5f), slabSize, woodMaterial);
+            var slab = CreateCube("Slab", _visualRoot, Vector3.down * (ThicknessMeters * 0.5f), slabSize, woodMaterial);
             slab.transform.localRotation = Quaternion.identity;
 
             var railHeight = ThicknessMeters + 0.008f;
             var railOffset = half + borderWidth * 0.5f;
-            CreateCube("RailN", transform, new Vector3(0f, railHeight * 0.5f, railOffset),
+            CreateCube("RailN", _visualRoot, new Vector3(0f, railHeight * 0.5f, railOffset),
                 new Vector3(slabSize.x, railHeight, borderWidth), borderMaterial);
-            CreateCube("RailS", transform, new Vector3(0f, railHeight * 0.5f, -railOffset),
+            CreateCube("RailS", _visualRoot, new Vector3(0f, railHeight * 0.5f, -railOffset),
                 new Vector3(slabSize.x, railHeight, borderWidth), borderMaterial);
-            CreateCube("RailE", transform, new Vector3(railOffset, railHeight * 0.5f, 0f),
+            CreateCube("RailE", _visualRoot, new Vector3(railOffset, railHeight * 0.5f, 0f),
                 new Vector3(borderWidth, railHeight, slabSize.z), borderMaterial);
-            CreateCube("RailW", transform, new Vector3(-railOffset, railHeight * 0.5f, 0f),
+            CreateCube("RailW", _visualRoot, new Vector3(-railOffset, railHeight * 0.5f, 0f),
                 new Vector3(borderWidth, railHeight, slabSize.z), borderMaterial);
 
             _cellsRoot = new GameObject("Cells").transform;
-            _cellsRoot.SetParent(transform, false);
+            _cellsRoot.SetParent(_visualRoot, false);
 
             var tileSize = _cellSize * 0.94f;
             for (var x = 0; x < level.gridSize; x++)
@@ -102,7 +107,7 @@ namespace RuneDefense.Presentation
             var portalMaterial = CreateLitMaterial(portalColor, 0f, 0.2f, 1.2f);
             var stoneMaterial = CreateLitMaterial(new Color(0.38f, 0.36f, 0.42f), 0f, 0.1f);
             var root = new GameObject("Portals").transform;
-            root.SetParent(transform, false);
+            root.SetParent(_visualRoot, false);
 
             for (var i = 0; i < level.portalCells.Length; i++)
             {
@@ -111,6 +116,14 @@ namespace RuneDefense.Presentation
                 var local = transform.InverseTransformPoint(world);
                 local.y = 0f;
 
+                if (portalPrefab != null)
+                {
+                    var instance = Instantiate(portalPrefab, root);
+                    instance.transform.localPosition = local;
+                    var direction = -local; direction.y = 0;
+                    if (direction.sqrMagnitude > .001f) instance.transform.localRotation = Quaternion.LookRotation(direction);
+                    continue;
+                }
                 var arch = new GameObject($"Portal_{i}");
                 arch.transform.SetParent(root, false);
                 arch.transform.localPosition = local;
@@ -133,7 +146,7 @@ namespace RuneDefense.Presentation
             if (cells == null) return;
 
             var color = valid ? validColor : invalidColor;
-            var block = new MaterialPropertyBlock();
+            var block = _previewBlock;
 
             for (var i = 0; i < cells.Count; i++)
             {
@@ -160,8 +173,7 @@ namespace RuneDefense.Presentation
 
         private void ClearOldVisuals()
         {
-            for (var i = transform.childCount - 1; i >= 0; i--)
-                Destroy(transform.GetChild(i).gameObject);
+            if (_visualRoot != null) ObjectUtility.Destroy(_visualRoot.gameObject);
 
             _cellRenderers.Clear();
             _cellIndex.Clear();

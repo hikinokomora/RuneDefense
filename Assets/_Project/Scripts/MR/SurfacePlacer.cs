@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using Meta.XR;
 using UnityEngine;
 
@@ -64,6 +64,7 @@ namespace RuneDefense.MR
 
         private void Update()
         {
+            if (Application.platform != RuntimePlatform.Android) return;
             if (_state == State.Placed) return;
             TickSearching();
             TickPinch();
@@ -163,7 +164,7 @@ namespace RuneDefense.MR
         /// <summary>Called from the pinch handler or a UI button.</summary>
         public void Confirm()
         {
-            if (_state == State.Placed || ghost == null) return;
+            if (_state == State.Placed || ghost == null || !ghost.gameObject.activeSelf) return;
 
             var anchorGo = new GameObject("BoardAnchor");
             anchorGo.transform.SetPositionAndRotation(ghost.position, ghost.rotation);
@@ -179,7 +180,9 @@ namespace RuneDefense.MR
             else if (boardRoot != null)
             {
                 board = boardRoot;
-                board.SetParent(anchorGo.transform, true);
+                board.SetParent(anchorGo.transform, false);
+                board.localPosition = Vector3.zero;
+                board.localRotation = Quaternion.identity;
             }
             else
             {
@@ -229,8 +232,8 @@ namespace RuneDefense.MR
                     return;
                 }
 
-                var save = await anchor.SaveAnchorAsync();
-                Debug.Log($"[SurfacePlacer] anchor saved: {save.Success}");
+                if (anchorGo == null) return;
+                Debug.Log("[SurfacePlacer] session anchor localized");
             }
             catch (Exception e)
             {

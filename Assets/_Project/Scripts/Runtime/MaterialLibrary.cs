@@ -19,6 +19,8 @@ namespace RuneDefense.Runtime
                 : new Material(Shader.Find("Universal Render Pipeline/Lit"));
 
             material.name = name;
+            material.enableInstancing = true;
+            RuntimeResources.Track(material);
             material.SetColor(Shader.PropertyToID("_BaseColor"), color);
             material.SetFloat("_Smoothness", smoothness);
 

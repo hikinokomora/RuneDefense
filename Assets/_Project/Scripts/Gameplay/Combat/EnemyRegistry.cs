@@ -50,16 +50,17 @@ namespace RuneDefense.Gameplay.Combat
         {
             float sqrRadius = radiusMeters * radiusMeters;
             Enemy best = null;
-            float bestProgress = -1f;
+            float bestRemaining = float.MaxValue;
 
             for (int i = 0; i < active.Count; i++)
             {
                 Enemy enemy = active[i];
                 if (enemy == null || !enemy.IsAlive) continue;
                 if ((enemy.transform.position - center).sqrMagnitude > sqrRadius) continue;
-                if (enemy.RouteDistance <= bestProgress) continue;
+                float remaining = enemy.RouteLength - enemy.RouteDistance;
+                if (remaining >= bestRemaining) continue;
 
-                bestProgress = enemy.RouteDistance;
+                bestRemaining = remaining;
                 best = enemy;
             }
 

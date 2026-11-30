@@ -109,6 +109,7 @@ namespace RuneDefense.Runtime
         {
             var clip = AudioClip.Create(name, data.Length, 1, sampleRate, false);
             clip.SetData(data, 0);
+            RuntimeResources.Track(clip);
             return clip;
         }
     }

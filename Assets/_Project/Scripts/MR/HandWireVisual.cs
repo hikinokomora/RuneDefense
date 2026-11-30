@@ -32,6 +32,7 @@ namespace RuneDefense.MR
         private Mesh _lineMesh;
         private Vector3[] _vertices;
         private int[] _indices;
+        private readonly Matrix4x4[] _matrices = new Matrix4x4[32];
         private bool _built;
 
         private Material _idleMaterial;
@@ -49,7 +50,9 @@ namespace RuneDefense.MR
 
         private void LateUpdate()
         {
-            if (_skeleton == null || !_skeleton.IsInitialized) return;
+            bool tracked = hand != null && hand.IsTracked && _skeleton != null && _skeleton.IsDataValid;
+            if (_lineRenderer != null) _lineRenderer.enabled = tracked;
+            if (!tracked || !_skeleton.IsInitialized) return;
             if (!TryBuild()) return;
 
             var state = ResolveState(out var color);
@@ -126,7 +129,7 @@ namespace RuneDefense.MR
         {
             var bones = _skeleton.Bones;
             var count = Mathf.Min(bones.Count, 32);
-            var matrices = new Matrix4x4[count];
+            var matrices = _matrices;
             var radius = (state == HandState.Idle ? idleRadius : activeRadius) * 2f;
 
             for (var i = 0; i < count; i++)
@@ -145,7 +148,8 @@ namespace RuneDefense.MR
             var material = state == HandState.Idle ? _idleMaterial : _activeMaterial;
             ApplyColor(material, color);
 
-            Graphics.DrawMeshInstanced(_jointMesh, 0, material, matrices, count);
+            Graphics.DrawMeshInstanced(_jointMesh, 0, material, matrices, count, null,
+                UnityEngine.Rendering.ShadowCastingMode.Off, false);
         }
 
         private void UpdateLines(HandState state, Color color)
@@ -161,13 +165,14 @@ namespace RuneDefense.MR
                 var parent = boneTransform.parent;
                 if (parent == null) continue;
 
-                _vertices[vertex++] = parent.position;
-                _vertices[vertex++] = boneTransform.position;
+                _vertices[vertex++] = transform.InverseTransformPoint(parent.position);
+                _vertices[vertex++] = transform.InverseTransformPoint(boneTransform.position);
             }
 
             for (var i = vertex; i < _vertices.Length; i++) _vertices[i] = _vertices[Mathf.Max(0, vertex - 1)];
 
             _lineMesh.SetVertices(_vertices);
+            _lineMesh.RecalculateBounds();
             var material = state == HandState.Idle ? _idleLineMaterial : _activeLineMaterial;
             ApplyColor(material, color);
             _lineRenderer.sharedMaterial = material;

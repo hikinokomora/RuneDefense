@@ -10,6 +10,10 @@ namespace RuneDefense.MR.Gestures
     /// </summary>
     public sealed class RuneSummonGesture : MonoBehaviour
     {
+        [SerializeField] private HandPlacer placer;
+        [SerializeField] private RuneDefense.Runtime.GameRuntime runtime;
+        private LineRenderer _line;
+        private bool _waitRelease;
         [Header("Tracking")]
         [SerializeField] private OVRHand hand;
         [SerializeField] private OVRSkeleton skeleton;
@@ -46,6 +50,11 @@ namespace RuneDefense.MR.Gestures
         private void Awake()
         {
             RuneTemplates.RegisterAll(_recognizer);
+            _line = gameObject.AddComponent<LineRenderer>();
+            _line.sharedMaterial = RuneDefense.Runtime.MaterialLibrary.Create("RuneTrail", new Color(.35f,.8f,1f), 1f);
+            _line.startWidth = .003f; _line.endWidth = .001f;
+            _line.positionCount = 0; _line.useWorldSpace = true;
+            _line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         }
 
         private void Start()
@@ -55,11 +64,16 @@ namespace RuneDefense.MR.Gestures
 
         private void Update()
         {
-            if (hand == null) return;
+            if (hand == null || runtime == null) return;
+            if (!runtime.CanInteract || !hand.IsTracked || (placer != null && placer.IsHolding))
+            {
+                IsDrawing = false; _points.Clear(); _line.positionCount = 0; return;
+            }
 
             var pinching = hand.IsTracked && hand.GetFingerIsPinching(OVRHand.HandFinger.Index);
 
-            if (pinching && !IsDrawing) BeginStroke();
+            if (!pinching) _waitRelease = false;
+            if (pinching && !IsDrawing && !_waitRelease) BeginStroke();
             else if (pinching && IsDrawing) AddPoint();
             else if (!pinching && IsDrawing) EndStroke();
         }
@@ -83,7 +97,7 @@ namespace RuneDefense.MR.Gestures
         private void BeginStroke()
         {
             if (_indexTip == null) ResolveIndexTip();
-            if (_indexTip == null) return;
+            if (_indexTip == null || _indexTip.position.y < runtime.BoardTransform.position.y + .16f) return;
 
             var cameraTransform = Camera.main != null ? Camera.main.transform : null;
             _planeNormal = cameraTransform != null ? cameraTransform.forward : Vector3.forward;
@@ -93,6 +107,7 @@ namespace RuneDefense.MR.Gestures
             _points.Add(Project(_indexTip.position));
             _strokeLength = 0f;
             IsDrawing = true;
+            _line.positionCount = 1; _line.SetPosition(0, _indexTip.position);
         }
 
         private void AddPoint()
@@ -111,6 +126,8 @@ namespace RuneDefense.MR.Gestures
             }
 
             _points.Add(projected);
+            _line.positionCount = _points.Count;
+            _line.SetPosition(_points.Count - 1, _indexTip.position);
             _strokeLength += distance;
         }
 
@@ -131,6 +148,8 @@ namespace RuneDefense.MR.Gestures
         private void EndStroke()
         {
             IsDrawing = false;
+            _waitRelease = true;
+            _line.positionCount = 0;
 
             if (_points.Count < 6 || _strokeLength < minStrokeLength)
             {
@@ -145,7 +164,7 @@ namespace RuneDefense.MR.Gestures
             }
             else
             {
-                RuneRejected?.Invoke(_lastScore);
+                RuneRejected?.Invoke(score);
             }
 
             _points.Clear();

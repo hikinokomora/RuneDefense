@@ -68,6 +68,9 @@ namespace RuneDefense.Editor
             var golem = CreateUnit("StoneGolem", ModelFactory.UnitKind.StoneGolem, golemMat, metalMat);
 
             CreateCrystal(crystalMat);
+            var portal = MiniatureAssets.Create("Portal");
+            PrefabUtility.SaveAsPrefabAsset(portal, BoardPrefabFolder + "/Portal.prefab");
+            UnityEngine.Object.DestroyImmediate(portal);
 
             // Enemies: hp, speed in cells per second, crystal damage, mana reward, slow immunity.
             var goblinDef = CreateEnemyDefinition("Goblin", "Гоблин", goblin, 55f, 0.6f, 5, 5, false);
@@ -94,7 +97,7 @@ namespace RuneDefense.Editor
                     new[] { new Vector2Int(6, 6), new Vector2Int(3, 6), new Vector2Int(0, 6), new Vector2Int(0, 3), new Vector2Int(3, 3) }
                 });
 
-            var wavesMedium = CloneWaves(waves, "Medium", 1.15f);
+            var wavesMedium = CloneWaves(waves, "Medium", 1.15f, 3);
             CreateLevel(wavesMedium, "Level2", "Пепельная пустошь", 120, 1.15f,
                 new[] { new Vector2Int(0, 0), new Vector2Int(6, 0), new Vector2Int(6, 6) },
                 new[]
@@ -104,7 +107,7 @@ namespace RuneDefense.Editor
                     new[] { new Vector2Int(6, 6), new Vector2Int(2, 6), new Vector2Int(2, 4), new Vector2Int(4, 4), new Vector2Int(4, 3), new Vector2Int(3, 3) }
                 });
 
-            var wavesHard = CloneWaves(waves, "Hard", 1.3f);
+            var wavesHard = CloneWaves(waves, "Hard", 1.3f, 4);
             CreateLevel(wavesHard, "Level3", "Ледяная цитадель", 140, 1.3f,
                 new[] { new Vector2Int(0, 0), new Vector2Int(6, 0), new Vector2Int(0, 6), new Vector2Int(6, 6) },
                 new[]
@@ -161,6 +164,7 @@ namespace RuneDefense.Editor
             }
 
             material.shader = shader;
+            material.enableInstancing = true;
             material.SetColor("_BaseColor", color);
             material.SetFloat("_Metallic", 0f);
             material.SetFloat("_Smoothness", 0.2f);
@@ -177,7 +181,7 @@ namespace RuneDefense.Editor
 
         private static GameObject CreateEnemy(string name, ModelFactory.EnemyKind kind, Material body, Material accent)
         {
-            var go = ModelFactory.CreateEnemy(kind, body, accent);
+            var go = MiniatureAssets.Create(name);
             go.name = name;
             go.AddComponent<Enemy>();
 
@@ -189,7 +193,7 @@ namespace RuneDefense.Editor
 
         private static GameObject CreateUnit(string name, ModelFactory.UnitKind kind, Material body, Material accent)
         {
-            var go = ModelFactory.CreateUnit(kind, body, accent);
+            var go = MiniatureAssets.Create(name);
             go.name = name;
             go.AddComponent<Unit>();
 
@@ -202,7 +206,7 @@ namespace RuneDefense.Editor
         private static void CreateCrystal(Material material)
         {
             var stone = AssetDatabase.LoadAssetAtPath<Material>($"{MaterialFolder}/Prop_Metal.mat");
-            var go = ModelFactory.CreateCrystal(material, stone);
+            var go = MiniatureAssets.Create("Crystal");
             go.name = "Crystal";
             go.AddComponent<Crystal>();
 
@@ -311,7 +315,7 @@ namespace RuneDefense.Editor
             return asset;
         }
 
-        private static List<WaveDefinition> CloneWaves(List<WaveDefinition> source, string suffix, float multiplier)
+        private static List<WaveDefinition> CloneWaves(List<WaveDefinition> source, string suffix, float multiplier, int portalCount)
         {
             var result = new List<WaveDefinition>(source.Count);
 
@@ -332,6 +336,7 @@ namespace RuneDefense.Editor
                 for (var g = 0; g < source[i].groups.Count; g++)
                 {
                     var group = source[i].groups[g];
+                    group.portalIndex = (g + i) % portalCount;
                     group.count = Mathf.Max(1, Mathf.RoundToInt(group.count * multiplier));
                     group.intervalSeconds = Mathf.Max(0.4f, group.intervalSeconds / multiplier);
                     clone.groups.Add(group);

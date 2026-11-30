@@ -17,7 +17,7 @@ namespace RuneDefense.Editor
         private const string ScenePath = "Assets/_Project/Scenes/Bootstrap.unity";
         private const string OutputFolder = "C:/Users/aam85/AppData/Local/Temp/opencode/shots";
         private const float StepSeconds = 1f / 30f;
-        private const float SessionSeconds = 300f;
+        private const float SessionSeconds = 900f;
         private const float PlaceInterval = 1.2f;
 
         [MenuItem("Rune Defense/Playtest/Headless simulation")]
@@ -50,7 +50,9 @@ namespace RuneDefense.Editor
                 return;
             }
 
+            GameRuntime.VerificationMode = true;
             runtime.InitializeSession();
+            runtime.BeginWaves();
 
             var hud = Object.FindAnyObjectByType<RuneDefense.UI.DiegeticHud>();
             if (hud != null) hud.Build();            var units = LoadUnits();
@@ -111,14 +113,7 @@ namespace RuneDefense.Editor
 
             Capture(camera, "04_end");
 
-            if (!runtime.IsGameOver)
-            {
-                runtime.DebugForceResult(true);
-                hud?.Refresh();
-                var panel = Object.FindAnyObjectByType<RuneDefense.UI.ResultPanel>();
-                if (panel != null) panel.ShowResult(true);
-                Capture(camera, "05_result");
-            }
+            Debug.Log($"[Playtest OUTCOME] {(runtime.Won ? "VICTORY" : runtime.IsGameOver ? "DEFEAT" : "TIMEOUT")}");
 
             var final = runtime.Context;
             Debug.Log($"[Playtest RESULT] crystalHp={final.Crystal?.Hp} " +
@@ -127,7 +122,7 @@ namespace RuneDefense.Editor
                       $"units={CountUnits(runtime)} placed={placed} damage={Mathf.RoundToInt(totalDamage)} " +
                       $"gameOver={runtime.IsGameOver}");
 
-            EditorApplication.Exit(0);
+            EditorApplication.Exit(runtime.Won ? 0 : runtime.IsGameOver ? 5 : 6);
         }
 
         private static int ParseLevelArgument()

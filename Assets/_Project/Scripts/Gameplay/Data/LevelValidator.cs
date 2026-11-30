@@ -144,9 +144,9 @@ namespace RuneDefense.Gameplay.Data
                     Vector2Int a = points[w - 1];
                     Vector2Int b = points[w];
                     int step = Mathf.Abs(a.x - b.x) + Mathf.Abs(a.y - b.y);
-                    if (step != 1)
+                    if (step == 0 || (a.x != b.x && a.y != b.y))
                     {
-                        errors.Add($"routes[{r}] step {a} -> {b} is not a single orthogonal cell move.");
+                        errors.Add($"routes[{r}] step {a} -> {b} is not a nonzero orthogonal segment.");
                     }
                 }
             }

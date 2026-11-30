@@ -157,7 +157,11 @@ namespace RuneDefense.Gameplay.Core
 
                 for (int g = 0; g < wave.groups.Count; g++)
                 {
-                    Spawner.Prewarm(wave.groups[g].enemy, wave.groups[g].count, EnemyRoot);
+                    var definition = wave.groups[g].enemy;
+                    int simultaneous = 0;
+                    for (int j = 0; j < wave.groups.Count; j++)
+                        if (wave.groups[j].enemy == definition) simultaneous += wave.groups[j].count;
+                    Spawner.Prewarm(definition, simultaneous, EnemyRoot);
                 }
             }
         }

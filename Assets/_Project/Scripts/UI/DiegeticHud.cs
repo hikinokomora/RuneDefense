@@ -1,352 +1,121 @@
-using System;
-using RuneDefense.Gameplay.Combat;
-using RuneDefense.Gameplay.Core;
-using RuneDefense.Gameplay.Economy;
 using RuneDefense.Gameplay.Waves;
+using RuneDefense.MR;
 using RuneDefense.Presentation;
 using RuneDefense.Runtime;
 using UnityEngine;
-using UnityEngine.SceneManagement;
 
 namespace RuneDefense.UI
 {
-    /// <summary>
-    /// Diegetic interface built in code: mana stones along the near border, wave and crystal
-    /// readouts above the far border, and two fingertip buttons (start wave, restart).
-    /// Everything is physical world-space geometry, no screen-space canvas.
-    /// </summary>
     public sealed class DiegeticHud : MonoBehaviour
     {
-        [Header("References")]
         [SerializeField] private GameRuntime runtime;
         [SerializeField] private BoardView boardView;
-
-        [Header("Hands (for buttons)")]
         [SerializeField] private OVRHand[] hands = new OVRHand[2];
         [SerializeField] private OVRSkeleton[] skeletons = new OVRSkeleton[2];
-
-        [Header("Look")]
-        [SerializeField] private Color manaColor = new Color(0.25f, 0.76f, 0.94f);
-        [SerializeField] private Color manaEmptyColor = new Color(0.18f, 0.2f, 0.24f);
-        [SerializeField] private int manaStones = 10;
-
-        private Renderer[] _manaRenderers;
-        private Renderer[] _wavePips;
-        private TextMesh _waveLabel;
-        private TextMesh _hpLabel;
-        private TextMesh _manaLabel;
-        private readonly System.Collections.Generic.List<TextMesh> _labels = new System.Collections.Generic.List<TextMesh>(8);
-        private DiegeticButton _waveButton;
-        private DiegeticButton _restartButton;
-        private MaterialPropertyBlock _block;
-        private Crystal _crystal;
+        private readonly Transform[] _tips = new Transform[2];
+        private TextMesh _wave, _mana, _health, _hint;
+        private int _lastMana = -1, _lastHealth = -1, _lastWave = -1, _lastSeconds = -1;
         private bool _built;
-
-        private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
+        private string _lastHint;
+        private HandPlacer _placer;
+        private MaterialPropertyBlock _block;
+        private Renderer[] _stones;
+        private static readonly int ColorId = Shader.PropertyToID("_BaseColor");
 
         public void Build()
         {
-            if (runtime == null) runtime = FindAnyObjectByType<GameRuntime>();
-            if (boardView == null) boardView = FindAnyObjectByType<BoardView>();
-            if (runtime == null || boardView == null)
-            {
-                Debug.LogWarning("[Hud] missing runtime or board view");
-                return;
-            }
-
-            _block = new MaterialPropertyBlock();
-
-            var half = boardView.BoardSizeMeters * 0.5f;
-            var borderZ = half + 0.05f;
-
-            BuildManaStones(half, borderZ);
-            BuildWavePips(half);
-            _waveLabel = CreateLabel("WaveLabel", new Vector3(0f, 0.09f, -borderZ),
-                new Vector3(0.0025f, 0.0025f, 0.0025f), Color.white);
-            _hpLabel = CreateLabel("HpLabel", new Vector3(0f, 0.075f, 0f),
-                new Vector3(0.0022f, 0.0022f, 0.0022f), new Color(0.6f, 0.9f, 1f));
-            _manaLabel = CreateLabel("ManaLabel", new Vector3(-half - 0.04f, 0.05f, borderZ - 0.03f),
-                new Vector3(0.0018f, 0.0018f, 0.0018f), Color.white);
-
-            _waveButton = CreateButton("WaveButton", new Vector3(half * 0.55f, 0.012f, borderZ), "ВОЛНА");
-            _waveButton.Pressed += OnWavePressed;
-            _restartButton = CreateButton("RestartButton", new Vector3(-half * 0.55f, 0.012f, borderZ), "ЗАНОВО");
-            _restartButton.Pressed += OnRestartPressed;
-
+            if (_built || runtime == null || runtime.Context == null || boardView.BoardSizeMeters <= 0) return;
             _built = true;
-            Debug.Log("[Hud] built");
-        }
-
-        private void Start()
-        {
-            if (!_built) Build();
-            if (runtime != null) _crystal = runtime.GetComponentInChildren<Crystal>();
-        }
-
-        private void Update()
-        {
-            Refresh();
-        }
-
-        /// <summary>Pulls fresh values from the session; also callable from headless tooling.</summary>
-        public void Refresh()
-        {
-            if (!_built || runtime == null || runtime.Context == null) return;
-
-            var context = runtime.Context;
-            UpdateMana(context.Economy);
-            UpdateWave(context.Waves);
-            UpdateCrystal();
-            FaceLabels();
-
-            FeedButtons();
-        }
-
-        private void FaceLabels()
-        {
-            var camera = Camera.main;
-            if (camera == null) return;
-
-            var cameraPosition = camera.transform.position;
-            for (var i = 0; i < _labels.Count; i++)
+            _placer = runtime.GetComponentInChildren<HandPlacer>();
+            _block = new MaterialPropertyBlock();
+            WorldUi.Label(transform, "RUNE DEFENSE", new Vector3(0f, 0.022f, -0.35f), 0.015f);
+            WorldUi.Label(transform, runtime.Context.Level.displayNameRu, new Vector3(0f, 0.022f, -0.38f), 0.009f);
+            _wave = WorldUi.Label(transform, "", new Vector3(0f, 0.025f, -0.31f), 0.01f);
+            _mana = WorldUi.Label(transform, "", new Vector3(-0.16f, 0.025f, 0.33f), 0.009f);
+            _health = WorldUi.Label(transform, "", new Vector3(0.16f, 0.025f, 0.33f), 0.009f);
+            _hint = WorldUi.Label(transform, "", new Vector3(0f, 0.025f, 0.57f), 0.008f);
+            WorldUi.Button(transform, "Wave", "ВОЛНА", new Vector3(-0.12f, 0.015f, 0.51f), runtime.BeginWaves);
+            WorldUi.Button(transform, "Pause", "ПАУЗА", new Vector3(0f, 0.015f, 0.51f), runtime.TogglePause);
+            WorldUi.Button(transform, "Restart", "ЗАНОВО", new Vector3(0.12f, 0.015f, 0.51f), () => runtime.RestartLevel(runtime.LevelIndex));
+            int unlocked = Mathf.Min(runtime.Library.Count, SaveService.UnlockedLevels);
+            for (int i = 0; i < runtime.Library.Count; i++)
             {
-                var label = _labels[i];
-                if (label == null) continue;
-                var forward = label.transform.position - cameraPosition;
-                if (forward.sqrMagnitude < 0.0001f) continue;
-                label.transform.rotation = Quaternion.LookRotation(forward.normalized, Vector3.up);
+                int index = i;
+                bool available = index < unlocked;
+                WorldUi.Button(transform, "Level" + i, available ? "УРОВЕНЬ " + (i + 1) : "ЗАКРЫТО", new Vector3((i - 1) * 0.115f, 0.015f, -0.44f),
+                    () => { if (available && (!runtime.HasStarted || runtime.IsPaused || runtime.IsGameOver)) runtime.RestartLevel(index); });
             }
-        }
-
-        private void UpdateMana(EconomyService economy)
-        {
-            if (_manaRenderers == null) return;
-
-            var mana = economy.Mana;
-            var perStone = 10;
-            for (var i = 0; i < _manaRenderers.Length; i++)
+            WorldUi.Button(transform, "Exit", "ВЫХОД", new Vector3(0.24f, 0.015f, 0.51f), () => Application.Quit());
+            var shelf = runtime.GetComponentsInChildren<ShelfItem>();
+            for (int i = 0; i < shelf.Length; i++)
             {
-                var filled = mana >= (i + 1) * perStone;
-                var renderer = _manaRenderers[i];
-                renderer.GetPropertyBlock(_block);
-                _block.SetColor(BaseColorId, filled ? manaColor : manaEmptyColor);
-                renderer.SetPropertyBlock(_block);
+                var item = shelf[i];
+                WorldUi.Label(item.transform, item.Definition.displayNameRu, new Vector3(0f, 0.016f, 0.055f), 0.006f);
+                WorldUi.Label(item.transform, item.Definition.manaCost + " маны", new Vector3(0f, 0.016f, 0.075f), 0.006f);
             }
-
-            if (_manaLabel != null) _manaLabel.text = mana.ToString();
-        }
-
-        private void UpdateWave(WaveController waves)
-        {
-            UpdateWavePips(waves);
-
-            if (_waveLabel == null) return;
-
-            if (waves.IsFinished)
+            _stones = new Renderer[10];
+            var stoneMaterial = MaterialLibrary.Create("Mana", new Color(.2f,.8f,.85f), .25f);
+            for (int i = 0; i < 10; i++)
             {
-                _waveLabel.text = "ПОБЕДА";
-                return;
-            }
-
-            var state = waves.State == WaveController.WaveState.Preparation
-                ? $"ГОТОВЬСЯ {Mathf.CeilToInt(waves.PrepTimeLeft)}"
-                : $"ВОЛНА {waves.CurrentWaveIndex + 1}/{waves.WaveCount}";
-
-            _waveLabel.text = state;
-        }
-
-        private void UpdateCrystal()
-        {
-            if (_hpLabel == null) return;
-
-            var crystal = runtime.Context.Crystal;
-            if (crystal == null)
-            {
-                _hpLabel.text = string.Empty;
-                return;
-            }
-
-            _hpLabel.text = crystal.Hp.ToString();
-            _hpLabel.color = Color.Lerp(new Color(1f, 0.35f, 0.3f), new Color(0.6f, 0.9f, 1f),
-                crystal.Hp / Mathf.Max(1f, crystal.MaxHp));
-        }
-
-        private void FeedButtons()
-        {
-            if (hands == null) return;
-
-            for (var i = 0; i < hands.Length; i++)
-            {
-                var tip = GetTip(i);
-                if (tip == null) continue;
-                var position = tip.position;
-                _waveButton?.CheckFingertip(position);
-                _restartButton?.CheckFingertip(position);
-            }
-        }
-
-        private Transform GetTip(int index)
-        {
-            var skeleton = skeletons != null && index < skeletons.Length ? skeletons[index] : null;
-            if (skeleton == null || skeleton.Bones == null) return null;
-
-            var bones = skeleton.Bones;
-            for (var b = 0; b < bones.Count; b++)
-            {
-                if (bones[b].Id == OVRSkeleton.BoneId.Hand_IndexTip) return bones[b].Transform;
-            }
-
-            return null;
-        }
-
-        private void OnWavePressed()
-        {
-            if (runtime?.Context == null) return;
-            runtime.Context.Waves.StartWaveEarly();
-        }
-
-        private void OnRestartPressed()
-        {
-            var scene = SceneManager.GetActiveScene();
-            SceneManager.LoadScene(scene.buildIndex);
-        }
-
-        private void BuildManaStones(float half, float borderZ)
-        {
-            _manaRenderers = new Renderer[manaStones];
-            var spacing = boardView.BoardSizeMeters / (manaStones + 1);
-
-            for (var i = 0; i < manaStones; i++)
-            {
-                var x = -half + spacing * (i + 1);
                 var stone = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                stone.name = $"ManaStone{i}";
                 ObjectUtility.Destroy(stone.GetComponent<Collider>());
                 stone.transform.SetParent(transform, false);
-                stone.transform.localPosition = new Vector3(x, 0.008f, borderZ);
-                stone.transform.localScale = new Vector3(0.016f, 0.014f, 0.016f);
-                stone.transform.localRotation = Quaternion.Euler(0f, 45f, 0f);
-
-                var renderer = stone.GetComponent<MeshRenderer>();
-                renderer.sharedMaterial = CreateMaterial("Hud_Stone", manaEmptyColor, 0.3f);
-                renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                _manaRenderers[i] = renderer;
+                stone.transform.localPosition = new Vector3((i-4.5f)*.016f,.012f,.33f);
+                stone.transform.localScale = Vector3.one * .009f;
+                stone.transform.localRotation = Quaternion.Euler(0,45,0);
+                _stones[i] = stone.GetComponent<Renderer>();
+                _stones[i].sharedMaterial = stoneMaterial;
+                _stones[i].shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             }
         }
 
-        private TextMesh CreateLabel(string name, Vector3 localPosition, Vector3 scale, Color color)
+        private void Update() { if (!_built) Build(); Refresh(); FeedHands(); }
+        public void Refresh()
         {
-            var go = new GameObject(name);
-            go.transform.SetParent(transform, false);
-            go.transform.localPosition = localPosition;
-            go.transform.localScale = scale;
-            go.transform.localRotation = Quaternion.Euler(90f, 180f, 0f);
-
-            var text = go.AddComponent<TextMesh>();
-            text.text = string.Empty;
-            text.font = DefaultFont();
-            text.fontSize = 64;
-            text.characterSize = 0.02f;
-            text.anchor = TextAnchor.MiddleCenter;
-            text.alignment = TextAlignment.Center;
-            text.color = color;
-            _labels.Add(text);
-            return text;
-        }
-
-        private DiegeticButton CreateButton(string name, Vector3 localPosition, string label)
-        {
-            var go = new GameObject(name);
-            go.transform.SetParent(transform, false);
-            go.transform.localPosition = localPosition;
-
-            var plate = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            plate.name = "Plate";
-            ObjectUtility.Destroy(plate.GetComponent<Collider>());
-            plate.transform.SetParent(go.transform, false);
-            plate.transform.localScale = new Vector3(0.07f, 0.012f, 0.03f);
-
-            var renderer = plate.GetComponent<MeshRenderer>();
-            renderer.sharedMaterial = CreateMaterial($"Hud_{name}", new Color(0.35f, 0.35f, 0.4f), 0f);
-            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-
-            var labelGo = new GameObject("Label");
-            labelGo.transform.SetParent(go.transform, false);
-            labelGo.transform.localPosition = new Vector3(0f, 0.008f, 0f);
-            labelGo.transform.localScale = new Vector3(0.0018f, 0.0018f, 0.0018f);
-            labelGo.transform.localRotation = Quaternion.Euler(90f, 180f, 0f);
-
-            var text = labelGo.AddComponent<TextMesh>();
-            text.text = label;
-            text.font = DefaultFont();
-            text.fontSize = 64;
-            text.characterSize = 0.012f;
-            text.anchor = TextAnchor.MiddleCenter;
-            text.alignment = TextAlignment.Center;
-            text.color = Color.white;
-            _labels.Add(text);
-
-            var button = go.AddComponent<DiegeticButton>();
-            button.SetHighlight(new[] { renderer });
-            return button;
-        }
-
-        private void BuildWavePips(float half)
-        {
-            const int count = 8;
-            _wavePips = new Renderer[count];
-            var spacing = boardView.BoardSizeMeters / (count + 1);
-
-            for (var i = 0; i < count; i++)
+            if (!_built || runtime.Context == null) return;
+            var c = runtime.Context;
+            int mana = c.Economy.Mana;
+            if (mana != _lastMana)
             {
-                var x = -half + spacing * (i + 1);
-                var pip = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                pip.name = $"WavePip{i}";
-                ObjectUtility.Destroy(pip.GetComponent<Collider>());
-                pip.transform.SetParent(transform, false);
-                pip.transform.localPosition = new Vector3(x, 0.042f, -half - 0.035f);
-                pip.transform.localScale = new Vector3(0.02f, 0.008f, 0.012f);
-
-                var renderer = pip.GetComponent<MeshRenderer>();
-                renderer.sharedMaterial = CreateMaterial("Hud_Pip", manaEmptyColor, 0.2f);
-                renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                _wavePips[i] = renderer;
+                _lastMana = mana; _mana.text = "МАНА " + mana;
+                for (int i = 0; i < _stones.Length; i++)
+                {
+                    _block.SetColor(ColorId, mana >= (i+1)*10 ? new Color(.25f,.9f,.95f) : new Color(.1f,.17f,.2f));
+                    _stones[i].SetPropertyBlock(_block);
+                }
             }
-        }
-
-        private void UpdateWavePips(WaveController waves)
-        {
-            if (_wavePips == null) return;
-
-            var current = waves.CurrentWaveIndex;
-            for (var i = 0; i < _wavePips.Length; i++)
+            int hp = c.Crystal != null ? c.Crystal.Hp : 0;
+            if (hp != _lastHealth) { _lastHealth = hp; _health.text = "КРИСТАЛЛ " + hp; }
+            int wave = c.Waves.CurrentWaveIndex;
+            int seconds = c.Waves.State == WaveController.WaveState.Preparation ? Mathf.CeilToInt(c.Waves.PrepTimeLeft) : -1;
+            if (wave != _lastWave || seconds != _lastSeconds)
             {
-                var done = waves.IsFinished || i < current;
-                var active = i == current;
-                var color = done ? manaColor : active ? new Color(1f, 0.8f, 0.35f) : manaEmptyColor;
-
-                var renderer = _wavePips[i];
-                renderer.GetPropertyBlock(_block);
-                _block.SetColor(BaseColorId, color);
-                renderer.SetPropertyBlock(_block);
+                _lastWave = wave; _lastSeconds = seconds;
+                _wave.text = seconds >= 0 ? $"ВОЛНА {wave+1}/8  |  {seconds} с" : $"ВОЛНА {wave+1}/8";
             }
+            string hint = runtime.IsGameOver ? "Выберите действие над кристаллом"
+                : runtime.IsPaused ? "ПАУЗА — нажмите ещё раз, чтобы продолжить"
+                : _placer != null && _placer.IsHolding ? "Отпустите над клеткой. Такой же защитник = улучшение"
+                : !runtime.HasStarted ? "Возьмите фигурку щипком. Подготовьтесь и нажмите ВОЛНА"
+                : "Руны над доской: треугольник / круг / молния / квадрат";
+            if (hint != _lastHint) { _lastHint = hint; _hint.text = hint; }
         }
 
-        private static Material CreateMaterial(string name, Color color, float emission)
+        private void FeedHands()
         {
-            return MaterialLibrary.Create(name, color, emission, 0.25f);
-        }
-
-        private static Font _defaultFont;
-
-        /// <summary>Built-in legacy font; TextMesh renders nothing when the font is null.</summary>
-        private static Font DefaultFont()
-        {
-            if (_defaultFont != null) return _defaultFont;
-
-            _defaultFont = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            if (_defaultFont == null) _defaultFont = Resources.GetBuiltinResource<Font>("Arial.ttf");
-            return _defaultFont;
+            for (int i = 0; i < hands.Length; i++)
+            {
+                if (hands[i] == null || !hands[i].IsTracked || skeletons[i] == null || !skeletons[i].IsDataValid) continue;
+                if (_tips[i] == null)
+                {
+                    var bones = skeletons[i].Bones;
+                    for (int b = 0; b < bones.Count; b++)
+                        if (bones[b].Id == OVRSkeleton.BoneId.Hand_IndexTip) _tips[i] = bones[b].Transform;
+                }
+                if (_tips[i] == null) continue;
+                for (int b = 0; b < DiegeticButton.Active.Count; b++)
+                    DiegeticButton.Active[b].CheckFingertip(_tips[i].position);
+            }
         }
     }
 }

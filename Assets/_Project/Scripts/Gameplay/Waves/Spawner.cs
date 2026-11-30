@@ -65,15 +65,16 @@ namespace RuneDefense.Gameplay.Waves
             if (parent != null) DefaultParent = parent;
 
             ObjectPool<Enemy> pool = GetPool(definition);
-            for (int i = 0; i < count; i++)
+            int target = Mathf.Min(count, DefaultPoolMaxSize);
+            if (pool.CountInactive >= target) return;
+            var parked = new List<Enemy>(target);
+            for (int i = 0; i < target; i++)
             {
-                if (pool.CountInactive >= DefaultPoolMaxSize) break;
-
                 Enemy enemy = pool.Get();
                 if (enemy == null) break;
-
-                pool.Release(enemy);
+                parked.Add(enemy);
             }
+            for (int i = 0; i < parked.Count; i++) pool.Release(parked[i]);
         }
 
         /// <summary>Destroys every pooled enemy object; call on scene teardown.</summary>

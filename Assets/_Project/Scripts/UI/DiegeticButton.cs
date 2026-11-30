@@ -1,75 +1,63 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace RuneDefense.UI
 {
-    /// <summary>
-    /// Diegetic button pressed by a fingertip. No physics: a fingertip inside the radius for
-    /// <see cref="pressDepth"/> triggers once and then needs to leave the radius to re-arm.
-    /// </summary>
     public sealed class DiegeticButton : MonoBehaviour
     {
-        [SerializeField] private float radiusMeters = 0.018f;
-        [SerializeField] private float cooldownSeconds = 0.35f;
+        public static readonly List<DiegeticButton> Active = new List<DiegeticButton>(32);
+        [SerializeField] private float radiusMeters = 0.025f;
+        [SerializeField] private float cooldownSeconds = 0.4f;
         [SerializeField] private Renderer[] highlightRenderers;
-        [SerializeField] private Color idleColor = new Color(0.35f, 0.35f, 0.4f);
-        [SerializeField] private Color hoverColor = new Color(0.5f, 0.85f, 1f);
-
-        public event Action Pressed;
-
-        private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
         private MaterialPropertyBlock _block;
-        private float _nextPressTime;
+        private float _nextPress;
         private bool _armed = true;
-
-        private void Awake()
+        private int _contactFrame = -1;
+        private Color _idleColor = new Color(0.16f, 0.25f, 0.31f);
+        private static readonly int ColorId = Shader.PropertyToID("_BaseColor");
+        public event Action Pressed;
+        private void Awake() { _block = new MaterialPropertyBlock(); }
+        private void OnEnable() { if (!Active.Contains(this)) Active.Add(this); }
+        private void OnDisable() { Active.Remove(this); }
+        public void SetHighlight(Renderer[] renderers) { highlightRenderers = renderers; }
+        public void SetColor(Color color) { _idleColor = color; }
+        public void CheckFingertip(Vector3 position)
         {
-            _block = new MaterialPropertyBlock();
+            if ((position - transform.position).sqrMagnitude <= radiusMeters * radiusMeters) _contactFrame = Time.frameCount;
         }
-
-        /// <summary>Assigns the renderers that get tinted on hover (set at build time).</summary>
-        public void SetHighlight(Renderer[] renderers)
+        private void LateUpdate()
         {
-            highlightRenderers = renderers;
-        }
-
-        /// <summary>Called by the hand driver every frame with the fingertip position.</summary>
-        public void CheckFingertip(Vector3 tipPosition)
-        {
-            var inside = (tipPosition - transform.position).sqrMagnitude <= radiusMeters * radiusMeters;
-
-            SetColor(inside ? hoverColor : idleColor);
-
-            if (inside && _armed && Time.time >= _nextPressTime)
-            {
-                _armed = false;
-                _nextPressTime = Time.time + cooldownSeconds;
-                Pressed?.Invoke();
-            }
-            else if (!inside)
-            {
-                _armed = true;
-            }
-        }
-
-        private void SetColor(Color color)
-        {
+            bool touching = _contactFrame == Time.frameCount;
+            if (!touching) _armed = true; else if (_armed) Press();
             if (highlightRenderers == null) return;
-
-            for (var i = 0; i < highlightRenderers.Length; i++)
-            {
-                var renderer = highlightRenderers[i];
-                if (renderer == null) continue;
-                renderer.GetPropertyBlock(_block);
-                _block.SetColor(BaseColorId, color);
-                renderer.SetPropertyBlock(_block);
-            }
+            _block.SetColor(ColorId, touching ? new Color(0.35f, 0.85f, 0.9f) : _idleColor);
+            for (int i = 0; i < highlightRenderers.Length; i++)
+                if (highlightRenderers[i] != null) highlightRenderers[i].SetPropertyBlock(_block);
         }
-
-        private void OnDrawGizmosSelected()
+        public void Press()
         {
-            Gizmos.color = new Color(0.4f, 0.9f, 1f, 0.5f);
-            Gizmos.DrawWireSphere(transform.position, radiusMeters);
+            if (!isActiveAndEnabled || Time.unscaledTime < _nextPress) return;
+            _armed = false;
+            _nextPress = Time.unscaledTime + cooldownSeconds;
+            Pressed?.Invoke();
+        }
+        public static bool TryPressRay(Ray ray)
+        {
+            DiegeticButton nearest = null;
+            float closest = float.MaxValue;
+            for (int i = 0; i < Active.Count; i++)
+            {
+                var button = Active[i];
+                if (button == null || !button.isActiveAndEnabled) continue;
+                var plane = new Plane(button.transform.up, button.transform.position);
+                if (!plane.Raycast(ray, out float distance) || distance >= closest) continue;
+                var local = button.transform.InverseTransformPoint(ray.GetPoint(distance));
+                if (Mathf.Abs(local.x) > 0.052f || Mathf.Abs(local.z) > 0.024f) continue;
+                nearest = button; closest = distance;
+            }
+            if (nearest == null) return false;
+            nearest.Press(); return true;
         }
     }
 }

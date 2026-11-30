@@ -1,0 +1,112 @@
+[
+  {
+    "name": "Archer",
+    "triangles": 766,
+    "vertices": 443,
+    "height_m": 0.067,
+    "materials": 1,
+    "source": "Original procedural Blender authoring",
+    "rig": false,
+    "license": "Project-owned original geometry",
+    "status": "Pending Unity validation"
+  },
+  {
+    "name": "FrostSpirit",
+    "triangles": 318,
+    "vertices": 193,
+    "height_m": 0.073,
+    "materials": 1,
+    "source": "Original procedural Blender authoring",
+    "rig": false,
+    "license": "Project-owned original geometry",
+    "status": "Pending Unity validation"
+  },
+  {
+    "name": "FireTotem",
+    "triangles": 364,
+    "vertices": 212,
+    "height_m": 0.075,
+    "materials": 1,
+    "source": "Original procedural Blender authoring",
+    "rig": false,
+    "license": "Project-owned original geometry",
+    "status": "Pending Unity validation"
+  },
+  {
+    "name": "StoneGolem",
+    "triangles": 740,
+    "vertices": 412,
+    "height_m": 0.078,
+    "materials": 1,
+    "source": "Original procedural Blender authoring",
+    "rig": false,
+    "license": "Project-owned original geometry",
+    "status": "Pending Unity validation"
+  },
+  {
+    "name": "Goblin",
+    "triangles": 534,
+    "vertices": 317,
+    "height_m": 0.052,
+    "materials": 1,
+    "source": "Original procedural Blender authoring",
+    "rig": false,
+    "license": "Project-owned original geometry",
+    "status": "Pending Unity validation"
+  },
+  {
+    "name": "Orc",
+    "triangles": 720,
+    "vertices": 408,
+    "height_m": 0.067,
+    "materials": 1,
+    "source": "Original procedural Blender authoring",
+    "rig": false,
+    "license": "Project-owned original geometry",
+    "status": "Pending Unity validation"
+  },
+  {
+    "name": "Wraith",
+    "triangles": 372,
+    "vertices": 226,
+    "height_m": 0.069,
+    "materials": 1,
+    "source": "Original procedural Blender authoring",
+    "rig": false,
+    "license": "Project-owned original geometry",
+    "status": "Pending Unity validation"
+  },
+  {
+    "name": "Troll",
+    "triangles": 620,
+    "vertices": 360,
+    "height_m": 0.095,
+    "materials": 1,
+    "source": "Original procedural Blender authoring",
+    "rig": false,
+    "license": "Project-owned original geometry",
+    "status": "Pending Unity validation"
+  },
+  {
+    "name": "Crystal",
+    "triangles": 228,
+    "vertices": 130,
+    "height_m": 0.095,
+    "materials": 1,
+    "source": "Original procedural Blender authoring",
+    "rig": false,
+    "license": "Project-owned original geometry",
+    "status": "Pending Unity validation"
+  },
+  {
+    "name": "Portal",
+    "triangles": 560,
+    "vertices": 316,
+    "height_m": 0.1,
+    "materials": 1,
+    "source": "Original procedural Blender authoring",
+    "rig": false,
+    "license": "Project-owned original geometry",
+    "status": "Pending Unity validation"
+  }
+]

@@ -44,18 +44,20 @@ namespace RuneDefense.Editor
             var app = new GameObject("App");
             var board = new GameObject("Board");
             board.transform.SetParent(app.transform, false);
-            board.transform.localPosition = new Vector3(0f, 0.75f, 0.45f);
-            board.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
+            app.transform.position = new Vector3(0f, 0.75f, 0.45f);
+            app.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
+            board.transform.localPosition = Vector3.zero;
 
             var boardView = board.AddComponent<BoardView>();
 
             var crystalSpawn = new GameObject("CrystalSpawn");
             crystalSpawn.transform.SetParent(app.transform, false);
-            crystalSpawn.transform.localPosition = board.transform.localPosition + Vector3.up * 0.045f;
+            crystalSpawn.transform.localPosition = Vector3.up * 0.004f;
 
             var runtime = app.AddComponent<GameRuntime>();
             SetRef(runtime, "level", level);
             SetRef(runtime, "boardView", boardView);
+            SetRef(boardView, "portalPrefab", AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/Prefabs/Board/Portal.prefab"));
             SetRef(runtime, "crystalPrefab", AssetDatabase.LoadAssetAtPath<Crystal>(CrystalPath));
             SetRef(runtime, "crystalSpawn", crystalSpawn.transform);
             SetRefArray(runtime, "units", LoadUnits());
@@ -118,6 +120,19 @@ namespace RuneDefense.Editor
             // --- Hands ------------------------------------------------------------
             var leftHand = SetupHand(rig, "LeftHandAnchor", OVRSkeleton.SkeletonType.HandLeft);
             var rightHand = SetupHand(rig, "RightHandAnchor", OVRSkeleton.SkeletonType.HandRight);
+            SetRef(placer, "leftHand", leftHand.hand);
+            SetRef(placer, "rightHand", rightHand.hand);
+            SetRef(placer, "aimSource", rig.centerEyeAnchor);
+            var placementGhost = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            placementGhost.name = "PlacementGhost";
+            Object.DestroyImmediate(placementGhost.GetComponent<Collider>());
+            placementGhost.transform.SetParent(xrRoot.transform, false);
+            placementGhost.transform.localScale = new Vector3(0.63f, 0.006f, 0.63f);
+            placementGhost.GetComponent<Renderer>().sharedMaterial = AssetDatabase.LoadAssetAtPath<Material>(
+                "Assets/_Project/Art/Materials/Crystal.mat");
+            SetRef(placer, "ghost", placementGhost.transform);
+            app.AddComponent<RuntimeResources>();
+            var controller = summonController(app, rig, placer, runtime);
 
             var summon = new GameObject("HandInteraction");
             summon.transform.SetParent(app.transform, false);
@@ -134,6 +149,8 @@ namespace RuneDefense.Editor
             var runeGesture = summon.AddComponent<RuneSummonGesture>();
             SetRef(runeGesture, "hand", rightHand.hand);
             SetRef(runeGesture, "skeleton", rightHand.skeleton);
+            SetRef(runeGesture, "placer", handPlacer);
+            SetRef(runeGesture, "runtime", runtime);
 
             var bridge = summon.AddComponent<RuneSummonBridge>();
             SetRef(bridge, "gesture", runeGesture);
@@ -172,6 +189,7 @@ namespace RuneDefense.Editor
             SetRef(desktop, "placer", handPlacer);
             SetRef(desktop, "gesture", runeGesture);
             SetRef(desktop, "targetCamera", camera);
+            SetRef(desktop, "runtime", runtime);
 
             // --- Save --------------------------------------------------------------
             Directory.CreateDirectory(Path.GetDirectoryName(ScenePath) ?? "Assets/_Project/Scenes");
@@ -181,6 +199,13 @@ namespace RuneDefense.Editor
 
             Debug.Log($"[SceneBuilder] saved {ScenePath}");
             if (Application.isBatchMode) EditorApplication.Exit(0);
+        }
+
+        private static ControllerDriver summonController(GameObject app, OVRCameraRig rig, SurfacePlacer surface, GameRuntime runtime)
+        {
+            var driver = app.AddComponent<ControllerDriver>();
+            SetRef(driver, "rig", rig); SetRef(driver, "surface", surface); SetRef(driver, "runtime", runtime);
+            return driver;
         }
 
         private static UnitDefinition[] LoadUnits()

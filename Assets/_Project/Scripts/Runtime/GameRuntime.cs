@@ -35,6 +35,27 @@ namespace RuneDefense.Runtime
         public GameContext Context { get; private set; }
         public BoardGrid Grid { get; private set; }
         public bool IsGameOver { get; private set; }
+        public bool IsPaused { get; private set; }
+        public bool HasStarted { get; private set; }
+        public bool Won { get; private set; }
+        public int LevelIndex => _levelIndex;
+        public LevelLibrary Library => library;
+        public Transform BoardTransform => boardView.transform;
+        public UnitDefinition[] Definitions => units;
+        public bool CanInteract => Context != null && !IsGameOver && !IsPaused;
+        public static bool VerificationMode { get; set; }
+        public void BeginWaves() { if (CanInteract) { HasStarted = true; Context.Waves.StartWaveEarly(); } }
+        public void TogglePause() { if (!IsGameOver) IsPaused = !IsPaused; }
+        private void OnApplicationPause(bool paused) { if (paused && HasStarted) IsPaused = true; }
+        private void OnDestroy() { Context?.Dispose(); }
+        public void RestartLevel(int index)
+        {
+            if (library == null || index < 0 || index >= library.Count) return;
+            if (!VerificationMode && index >= SaveService.UnlockedLevels) return;
+            SaveService.SelectedLevel = index;
+            if (!VerificationMode) PlayerPrefs.Save();
+            UnityEngine.SceneManagement.SceneManager.LoadScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene().buildIndex);
+        }
 
         private Transform _enemyRoot;
         private Transform _unitRoot;
@@ -111,13 +132,13 @@ namespace RuneDefense.Runtime
             if (Context == null || IsGameOver) return;
 
             TickSession(Time.deltaTime);
-            if (debugInputEnabled) HandleDebugInput();
+            
         }
 
         /// <summary>Advances the session by one step; used by Update and by headless simulation.</summary>
         public void TickSession(float deltaTime)
         {
-            if (Context == null || IsGameOver) return;
+            if (Context == null || IsGameOver || IsPaused || !HasStarted) return;
             Context.Tick(deltaTime);
             TickUnits(deltaTime);
         }
@@ -174,14 +195,14 @@ namespace RuneDefense.Runtime
         /// <summary>Places a unit on a cell if it is free and the player can pay for it.</summary>
         public bool TryPlace(UnitDefinition definition, Vector2Int cell)
         {
-            if (definition == null || Context == null) return false;
+            if (definition == null || !CanInteract) return false;
 
             // Dropping the same unit onto an occupied cell upgrades it instead of failing.
             if (Grid.TryGetCell(cell, out var occupied) && occupied.state == CellState.Occupied &&
                 occupied.occupant is Unit existing)
             {
                 if (existing.Definition != definition) return false;
-                if (existing.Level >= UnitStats.MaxLevel) return false;
+                if (existing.Level >= UnitStats.MaxLevel || !existing.IsActive) return false;
                 if (!Context.Economy.TrySpend(definition.manaCost)) return false;
 
                 if (existing.TryUpgrade())
@@ -193,7 +214,8 @@ namespace RuneDefense.Runtime
                 return false;
             }
 
-            if (!Grid.CanPlace(cell)) return false;
+            if (!Grid.CanPlace(cell) || _units.Count >= 28 || definition.prefab == null ||
+                definition.prefab.GetComponent<Unit>() == null) return false;
             if (!Context.Economy.TrySpend(definition.manaCost))
             {
                 Debug.Log($"[GameRuntime] not enough mana for {definition.displayNameRu}");
@@ -255,12 +277,13 @@ namespace RuneDefense.Runtime
                 if (enemy != null && _fx != null) _fx.Play(enemy.transform.position, false);
             };
 
-            Context.UnitEvents.OnAttack = unit => _audio.Play(AudioDirector.Sfx.Hit);
+            Context.UnitEvents.OnAttack = unit => _audio.Play(unit.Definition.attackKind == UnitAttackKind.SingleTarget
+                ? AudioDirector.Sfx.Shot : AudioDirector.Sfx.Hit);
 
             if (crystal != null)
             {
                 crystal.HealthChanged += (hp, max) => _audio.Play(AudioDirector.Sfx.CrystalHit);
-                crystal.Destroyed += () => _audio.Play(AudioDirector.Sfx.Defeat);
+                
             }
         }
 
@@ -277,47 +300,24 @@ namespace RuneDefense.Runtime
 
         private void HandleVictory()
         {
+            if (IsGameOver) return;
             IsGameOver = true;
+            Won = true;
             _audio?.Play(AudioDirector.Sfx.Victory);
             var hp = Context.Crystal != null ? Context.Crystal.Hp : 0;
-            SaveService.RecordVictory(_levelIndex, hp, library != null ? library.Count : 1);
+            if (!VerificationMode) SaveService.RecordVictory(_levelIndex, hp, library != null ? library.Count : 1);
             Debug.Log($"[GameRuntime] victory: crystal {hp} HP, level {_levelIndex + 1}");
             Finished?.Invoke(true);
         }
 
         private void HandleDefeat()
         {
+            if (IsGameOver) return;
             IsGameOver = true;
             _audio?.Play(AudioDirector.Sfx.Defeat);
             Debug.Log("[GameRuntime] defeat: crystal destroyed");
             Finished?.Invoke(false);
         }
 
-        private void HandleDebugInput()
-        {
-            if (units != null && units.Length > 0)
-            {
-                for (var i = 0; i < units.Length && i < 9; i++)
-                {
-                    if (Input.GetKeyDown(KeyCode.Alpha1 + i)) _selectedUnit = i;
-                }
-            }
-
-            if (Input.GetKeyDown(KeyCode.Space)) Context.Waves.StartWaveEarly();
-
-            if (!Input.GetMouseButtonDown(0)) return;
-
-            var camera = Camera.main;
-            if (camera == null || units == null || units.Length == 0) return;
-
-            var ray = camera.ScreenPointToRay(Input.mousePosition);
-            var plane = new Plane(Vector3.up, transform.position);
-            if (!plane.Raycast(ray, out var distance)) return;
-
-            var world = ray.GetPoint(distance);
-            var cell = Grid.WorldToCell(world);
-            var definition = units[Mathf.Clamp(_selectedUnit, 0, units.Length - 1)];
-            TryPlace(definition, cell);
-        }
     }
 }
