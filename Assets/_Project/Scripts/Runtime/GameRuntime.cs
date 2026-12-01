@@ -47,6 +47,9 @@ namespace RuneDefense.Runtime
         [Header("Levels")]
         [SerializeField] private LevelLibrary library;
 
+        [Header("Finger slap")]
+        [SerializeField] private SlapSettings slap;
+
         /// <summary>Raised once with true on victory, false on defeat.</summary>
         public event Action<bool> Finished;
         public event Action<Flow> FlowChanged;
@@ -54,6 +57,8 @@ namespace RuneDefense.Runtime
         public event Action<string> Notice;
         public event Action<Unit> UnitPlaced;
         public event Action<Unit> UnitMerged;
+        /// <summary>Raised after a slap landed: position and whether the enemy died.</summary>
+        public event Action<Vector3, bool> Slapped;
 
         public GameContext Context { get; private set; }
         public BoardGrid Grid { get; private set; }
@@ -63,6 +68,10 @@ namespace RuneDefense.Runtime
         public bool HasStarted { get; private set; }
         public bool Won { get; private set; }
         public string ResultReason { get; private set; } = "";
+        /// <summary>The last result set a new endless record.</summary>
+        public bool NewRecord { get; private set; }
+        public float SlapCooldownLeft => Mathf.Max(0f, _nextSlap - Time.time);
+        public SlapSettings Slap => slap;
         public int LevelIndex => _levelIndex;
         public LevelLibrary Library => library;
         public Transform BoardTransform => boardView.transform;
@@ -81,6 +90,7 @@ namespace RuneDefense.Runtime
         private FxPool _fx;
         private int _levelIndex;
         private readonly List<Unit> _units = new List<Unit>(32);
+        private float _nextSlap;
 
         private void Start()
         {
@@ -109,7 +119,7 @@ namespace RuneDefense.Runtime
             if (library != null && library.Count > 0)
             {
                 _levelIndex = library.ClampIndex(SaveService.SelectedLevel);
-                if (!VerificationMode && _levelIndex >= SaveService.UnlockedLevels) _levelIndex = 0;
+                if (!VerificationMode && !library.IsOpen(_levelIndex)) _levelIndex = 0;
                 level = library.Get(_levelIndex);
             }
 
@@ -182,7 +192,7 @@ namespace RuneDefense.Runtime
         public void RestartLevel(int index)
         {
             if (library == null || index < 0 || index >= library.Count) return;
-            if (!VerificationMode && index >= SaveService.UnlockedLevels) return;
+            if (!VerificationMode && !library.IsOpen(index)) return;
             SaveService.SelectedLevel = index;
             if (!VerificationMode) PlayerPrefs.Save();
             s_skipMenu = true;
@@ -393,6 +403,67 @@ namespace RuneDefense.Runtime
             return best;
         }
 
+        /// <summary>Living enemy whose body centre is within the slap radius of the point.</summary>
+        public Enemy FindEnemyNear(Vector3 world)
+        {
+            if (Context == null || slap == null) return null;
+            var scale = BoardTransform.lossyScale.x;
+            var radius = slap.hitRadiusMeters * scale;
+            var up = BoardTransform.up * (0.025f * scale);
+            var bestSqr = radius * radius;
+            Enemy best = null;
+            var active = Context.Registry.Active;
+            for (var i = 0; i < active.Count; i++)
+            {
+                var enemy = active[i];
+                if (enemy == null || !enemy.IsAlive) continue;
+                var d = (enemy.transform.position + up - world).sqrMagnitude;
+                if (d >= bestSqr) continue;
+                bestSqr = d;
+                best = enemy;
+            }
+
+            return best;
+        }
+
+        /// <summary>
+        /// Finger slap: kills small enemies, finishes wounded ones, chips bosses. Costs mana and has a
+        /// cooldown, so it is an emergency tool and cannot replace defenders.
+        /// </summary>
+        public bool TrySlap(Enemy enemy)
+        {
+            if (!CanInteract || !HasStarted || slap == null || enemy == null || !enemy.IsAlive) return false;
+            if (Time.time < _nextSlap) return false;
+            if (!Context.Economy.TrySpend(slap.manaCost))
+            {
+                _nextSlap = Time.time + 0.5f;
+                Notify("Шлепок стоит " + slap.manaCost + " маны");
+                return false;
+            }
+
+            _nextSlap = Time.time + slap.cooldownSeconds;
+            var position = enemy.transform.position;
+            float damage;
+            switch (enemy.Definition.slapResponse)
+            {
+                case SlapResponse.Kill:
+                    damage = enemy.Hp;
+                    break;
+                case SlapResponse.Chip:
+                    damage = enemy.MaxHp * slap.bossFraction;
+                    break;
+                default:
+                    damage = enemy.Hp <= enemy.MaxHp * slap.woundedThreshold ? enemy.Hp : enemy.MaxHp * slap.chipFraction;
+                    break;
+            }
+
+            enemy.ApplyDamage(damage);
+            var killed = !enemy.IsAlive;
+            _audio?.Play(killed ? AudioDirector.Sfx.EnemyDeath : AudioDirector.Sfx.Hit);
+            Slapped?.Invoke(position, killed);
+            return true;
+        }
+
         private void RemoveUnit(Unit unit)
         {
             if (unit == null) return;
@@ -448,7 +519,7 @@ namespace RuneDefense.Runtime
             Won = true;
             ResultReason = "Все волны отбиты";
             var hp = Context.Crystal != null ? Context.Crystal.Hp : 0;
-            if (!VerificationMode) SaveService.RecordVictory(_levelIndex, hp, library != null ? library.Count : 1);
+            if (!VerificationMode) SaveService.RecordVictory(_levelIndex, hp, library != null ? library.CampaignCount : 1);
             _audio?.Play(AudioDirector.Sfx.Victory);
             Debug.Log($"[GameRuntime] victory: crystal {hp} HP, level {_levelIndex + 1}");
             SetFlow(Flow.Result);
@@ -460,6 +531,13 @@ namespace RuneDefense.Runtime
             if (IsGameOver) return;
             Won = false;
             ResultReason = "Кристалл разрушен";
+            if (Context.Waves.IsEndless)
+            {
+                var cleared = Context.Waves.CompletedWaves;
+                NewRecord = !VerificationMode && SaveService.RecordEndlessWave(cleared);
+                ResultReason = "Осада прорвана. Отбито волн: " + cleared;
+            }
+
             _audio?.Play(AudioDirector.Sfx.Defeat);
             Debug.Log("[GameRuntime] defeat: crystal destroyed");
             SetFlow(Flow.Result);

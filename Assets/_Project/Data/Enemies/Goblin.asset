@@ -14,8 +14,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::RuneDefense.Gameplay.Data.EnemyDefinition
   displayNameRu: "\u0413\u043E\u0431\u043B\u0438\u043D"
   prefab: {fileID: 5542580642997674311, guid: 74e5b88770f91b2409ef3efa803cf710, type: 3}
-  maxHealth: 55
-  speedCellsPerSecond: 0.6
+  maxHealth: 50
+  speedCellsPerSecond: 0.7
+  armor: 0
   crystalDamage: 5
-  manaReward: 5
+  manaReward: 4
   immuneToSlow: 0
+  slapResponse: 0

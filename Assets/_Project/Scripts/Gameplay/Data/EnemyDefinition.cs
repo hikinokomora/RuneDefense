@@ -21,6 +21,19 @@ namespace RuneDefense.Gameplay.Data
         [Min(0.01f)]
         public float speedCellsPerSecond = 1f;
 
+        [Tooltip("Flat damage removed from every unit hit; a hit always deals at least MinDamageShare of its damage.")]
+        [Min(0f)]
+        public float armor;
+
+        /// <summary>Share of a hit that always gets through armor.</summary>
+        public const float MinDamageShare = 0.2f;
+
+        /// <summary>Damage that a unit hit of the given size deals to this enemy.</summary>
+        public float DamageAfterArmor(float hit)
+        {
+            return Mathf.Max(hit - armor, hit * MinDamageShare);
+        }
+
         [Tooltip("Crystal health removed when this enemy reaches the crystal.")]
         [Min(0)]
         public int crystalDamage = 5;
@@ -31,6 +44,9 @@ namespace RuneDefense.Gameplay.Data
 
         [Tooltip("When set, slow effects are ignored (wraiths, bosses).")]
         public bool immuneToSlow;
+
+        [Tooltip("What a finger slap does to this enemy (see SlapSettings).")]
+        public SlapResponse slapResponse = SlapResponse.FinishWounded;
 
         /// <summary>Clamps inspector values so bad assets cannot break movement math.</summary>
         private void OnValidate()

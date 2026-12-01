@@ -67,6 +67,14 @@ namespace RuneDefense.Runtime
             }
 
             if (mouse == null) return;
+
+            // Right click slaps the enemy under the cursor (stand-in for a fingertip poke).
+            if (mouse.rightButton.wasPressedThisFrame)
+            {
+                var enemy = FindEnemyByRay(ray);
+                if (enemy != null) runtime.TrySlap(enemy);
+            }
+
             var hovered = DiegeticButton.Raycast(ray);
             if (hovered != null) hovered.Hover();
             if (mouse.leftButton.wasPressedThisFrame && hovered != null) { hovered.Press(); return; }
@@ -89,6 +97,29 @@ namespace RuneDefense.Runtime
                 if (hit) placer.PointerMove(point);
                 if (mouse.leftButton.wasPressedThisFrame) { if (hit) placer.PointerUp(point); else placer.CancelHold(); }
             }
+        }
+
+        private Gameplay.Combat.Enemy FindEnemyByRay(Ray ray)
+        {
+            if (runtime.Context == null) return null;
+            var up = runtime.BoardTransform.up * (0.025f * runtime.BoardTransform.lossyScale.x);
+            var closest = 0.035f * runtime.BoardTransform.lossyScale.x;
+            Gameplay.Combat.Enemy best = null;
+            var active = runtime.Context.Registry.Active;
+            for (var i = 0; i < active.Count; i++)
+            {
+                var enemy = active[i];
+                if (enemy == null || !enemy.IsAlive) continue;
+                var center = enemy.transform.position + up;
+                var along = Vector3.Dot(center - ray.origin, ray.direction);
+                if (along <= 0f) continue;
+                var d = Vector3.Distance(center, ray.GetPoint(along));
+                if (d >= closest) continue;
+                closest = d;
+                best = enemy;
+            }
+
+            return best;
         }
     }
 }

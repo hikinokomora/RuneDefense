@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using RuneDefense.Gameplay.Combat;
 using RuneDefense.Gameplay.Core;
 using RuneDefense.Gameplay.Data;
@@ -10,6 +11,7 @@ namespace RuneDefense.Gameplay.Waves
     /// <summary>
     /// Wave machine: Preparation (countdown, optional early start for a mana bonus) ->
     /// Combat (parallel spawn groups, wave ends when everything spawned and killed) -> next wave.
+    /// Endless levels generate the next wave from their EndlessConfig and never finish.
     /// </summary>
     public sealed class WaveController
     {
@@ -34,6 +36,7 @@ namespace RuneDefense.Gameplay.Waves
         private EnemyRegistry registry;
         private EnemyEventRouter enemyRouter;
         private EconomyService economy;
+        private readonly List<WaveDefinition> waves = new List<WaveDefinition>(16);
 
         private WaveGroup[] groups;
         private int[] remaining;
@@ -42,6 +45,7 @@ namespace RuneDefense.Gameplay.Waves
 
         private int waveIndex;
         private int waveCount;
+        private bool endless;
         private float prepTimeLeft;
         private bool prepEventPending;
         private bool allCompletedFired;
@@ -50,8 +54,14 @@ namespace RuneDefense.Gameplay.Waves
         /// <summary>Index of the current (or upcoming) wave.</summary>
         public int CurrentWaveIndex => waveIndex;
 
-        /// <summary>Number of waves in the level.</summary>
-        public int WaveCount => waveCount;
+        /// <summary>Number of waves in the level; for endless levels the number generated so far.</summary>
+        public int WaveCount => endless ? waves.Count : waveCount;
+
+        /// <summary>True for the endless siege.</summary>
+        public bool IsEndless => endless;
+
+        /// <summary>Waves fully defeated so far.</summary>
+        public int CompletedWaves { get; private set; }
 
         /// <summary>Current phase of the machine.</summary>
         public WaveState State => state;
@@ -93,18 +103,23 @@ namespace RuneDefense.Gameplay.Waves
 
             if (spawner != null && enemyRoot != null) spawner.DefaultParent = enemyRoot;
 
-            waveCount = level != null && level.waves != null ? level.waves.Count : 0;
+            waves.Clear();
+            if (level != null && level.waves != null) waves.AddRange(level.waves);
+            endless = level != null && level.IsEndless;
+            waveCount = waves.Count;
             waveIndex = 0;
+            CompletedWaves = 0;
             state = WaveState.Finished;
             prepTimeLeft = 0f;
             prepEventPending = false;
             allCompletedFired = false;
             groupCount = 0;
 
-            int maxGroups = 1;
-            for (int w = 0; w < waveCount; w++)
+            var portals = routes != null ? Mathf.Max(1, routes.Count) : 1;
+            var maxGroups = endless ? EndlessWaveGenerator.MaxGroups(portals) : 1;
+            for (int w = 0; w < waves.Count; w++)
             {
-                WaveDefinition wave = level.waves[w];
+                WaveDefinition wave = waves[w];
                 if (wave != null && wave.groups != null && wave.groups.Count > maxGroups) maxGroups = wave.groups.Count;
             }
 
@@ -112,17 +127,27 @@ namespace RuneDefense.Gameplay.Waves
             remaining = new int[maxGroups];
             timers = new float[maxGroups];
 
-            if (waveCount == 0) return;
+            if (endless && waves.Count == 0) waves.Add(EndlessWaveGenerator.Generate(level.endless, 1, portals));
+            if (waves.Count == 0) return;
 
             state = WaveState.Preparation;
-            prepTimeLeft = level.waves[0] != null ? level.waves[0].prepTimeSeconds : 0f;
+            prepTimeLeft = waves[0] != null ? waves[0].prepTimeSeconds : 0f;
             prepEventPending = true;
+        }
+
+        /// <summary>Wave definition by index (generated on demand for endless levels).</summary>
+        public WaveDefinition GetWave(int index)
+        {
+            if (index < 0) return null;
+            while (endless && index >= waves.Count)
+                waves.Add(EndlessWaveGenerator.Generate(level.endless, waves.Count + 1, routes != null ? routes.Count : 1));
+            return index < waves.Count ? waves[index] : null;
         }
 
         /// <summary>Advances preparation countdown or the spawn schedule of the current wave.</summary>
         public void Tick(float deltaTime)
         {
-            if (level == null || waveCount == 0) return;
+            if (level == null || waves.Count == 0) return;
 
             float dt = deltaTime > 0f ? deltaTime : 0f;
 
@@ -173,6 +198,10 @@ namespace RuneDefense.Gameplay.Waves
             WaveCompleted = null;
             AllWavesCompleted = null;
 
+            if (endless)
+                for (int i = 0; i < waves.Count; i++)
+                    if (waves[i] != null && EndlessWaveGenerator.IsGenerated(waves[i])) UnityEngine.Object.Destroy(waves[i]);
+
             level = null;
             routes = null;
             spawner = null;
@@ -182,6 +211,7 @@ namespace RuneDefense.Gameplay.Waves
             groups = null;
             remaining = null;
             timers = null;
+            waves.Clear();
             groupCount = 0;
             waveCount = 0;
             state = WaveState.Finished;
@@ -189,13 +219,13 @@ namespace RuneDefense.Gameplay.Waves
 
         private void StartCurrentWave()
         {
-            WaveDefinition wave = level.waves[waveIndex];
+            WaveDefinition wave = GetWave(waveIndex);
             state = WaveState.Combat;
             groupCount = 0;
 
             if (wave != null && wave.groups != null)
             {
-                int count = wave.groups.Count;
+                int count = Mathf.Min(wave.groups.Count, groups.Length);
                 for (int i = 0; i < count; i++)
                 {
                     WaveGroup group = wave.groups[i];
@@ -227,18 +257,22 @@ namespace RuneDefense.Gameplay.Waves
                 timers[i] -= dt;
                 if (timers[i] > 0f) continue;
 
+                // The enemy cap holds the group back instead of dropping spawns.
+                if (spawner != null && spawner.AtCapacity)
+                {
+                    timers[i] = 0f;
+                    continue;
+                }
+
                 WaveGroup group = groups[i];
                 PathRoute route = routes.Get(group.portalIndex);
-                Enemy enemy = spawner != null ? spawner.Spawn(group.enemy, route, group.portalIndex) : null;
+                if (spawner != null) spawner.Spawn(group.enemy, route, group.portalIndex, group.HealthScale);
 
                 remaining[i]--;
 
                 float interval = group.intervalSeconds > MinSpawnInterval ? group.intervalSeconds : MinSpawnInterval;
                 timers[i] += interval;
                 if (timers[i] < 0f) timers[i] = 0f;
-
-                // A null enemy means broken data (missing prefab); skip it instead of stalling the wave.
-                if (enemy == null) continue;
             }
 
             if (!allSpawned) return;
@@ -249,11 +283,12 @@ namespace RuneDefense.Gameplay.Waves
 
         private void CompleteCurrentWave()
         {
+            CompletedWaves = waveIndex + 1;
             Action<int> handler = WaveCompleted;
             if (handler != null) handler(waveIndex);
 
             waveIndex++;
-            if (waveIndex >= waveCount)
+            if (!endless && waveIndex >= waveCount)
             {
                 waveIndex = waveCount - 1;
                 state = WaveState.Finished;
@@ -268,7 +303,7 @@ namespace RuneDefense.Gameplay.Waves
             }
 
             state = WaveState.Preparation;
-            WaveDefinition next = level.waves[waveIndex];
+            WaveDefinition next = GetWave(waveIndex);
             prepTimeLeft = next != null && next.prepTimeSeconds > 0f ? next.prepTimeSeconds : 0f;
             prepEventPending = true;
         }

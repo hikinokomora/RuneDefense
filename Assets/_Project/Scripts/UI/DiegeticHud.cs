@@ -65,7 +65,9 @@ namespace RuneDefense.UI
             _built = true;
             _block = new MaterialPropertyBlock();
             var context = runtime.Context;
-            _waveText = new NumberText.Template("Волна ", " из " + NumberText.Get(context.Waves.WaveCount));
+            _waveText = context.Waves.IsEndless
+                ? new NumberText.Template("Волна ")
+                : new NumberText.Template("Волна ", " из " + NumberText.Get(context.Waves.WaveCount));
 
             // Info plaque behind the far edge.
             // ~0.95 m from the eyes: 12-16 mm caps keep the lines above ~0.7 degrees.

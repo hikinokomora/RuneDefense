@@ -84,7 +84,10 @@ namespace RuneDefense.UI
             WorldUi.Button(_main, "Replace", "Переставить доску", new Vector3(Left, 0.004f, 0.068f), ReplaceBoard, 0.15f, 0.045f, WorldUi.Small);
             WorldUi.Button(_main, "Quit", "Выход", new Vector3(Right, 0.004f, 0.068f), Application.Quit, 0.15f, 0.045f);
             var best = SaveService.BestHp(runtime.LevelIndex);
-            WorldUi.Label(_main, best > 0 ? $"Рекорд: кристалл {best} / 100" : "Рекорда пока нет",
+            var bestText = level.IsEndless
+                ? SaveService.EndlessBestWave > 0 ? $"Рекорд: {SaveService.EndlessBestWave} волн" : "Рекорда пока нет"
+                : best > 0 ? $"Рекорд: кристалл {best} / 100" : "Рекорда пока нет";
+            WorldUi.Label(_main, bestText,
                 new Vector3(0f, 0.001f, 0.115f), WorldUi.Small, TextAnchor.MiddleCenter, WorldUi.MutedText);
         }
 
@@ -92,20 +95,31 @@ namespace RuneDefense.UI
         {
             WorldUi.Label(_levels, "Выбор заставы", new Vector3(0f, 0.001f, -0.115f), WorldUi.Large, TextAnchor.MiddleCenter, WorldUi.AccentText);
             var library = runtime.Library;
-            var unlocked = SaveService.UnlockedLevels;
             var count = library != null ? library.Count : 0;
-            var spacing = 0.13f;
+            var width = count > 3 ? 0.092f : 0.12f;
+            var spacing = width + 0.008f;
             for (var i = 0; i < count; i++)
             {
                 var index = i;
                 var level = library.Get(i);
-                var open = i < unlocked || GameRuntime.VerificationMode;
-                var best = SaveService.BestHp(i);
-                var text = level.displayNameRu.Replace(' ', '\n') + "\nПорталов: " + level.portalCells.Length +
+                var open = library.IsOpen(i) || GameRuntime.VerificationMode;
+                string text;
+                if (level.IsEndless)
+                {
+                    var record = SaveService.EndlessBestWave;
+                    text = "Бесконечная\nосада\nПорталов: " + level.portalCells.Length +
+                           (open ? record > 0 ? "\nРекорд: " + record : "\nРекорда нет" : "\nПосле\nкампании");
+                }
+                else
+                {
+                    var best = SaveService.BestHp(i);
+                    text = level.displayNameRu.Replace(' ', '\n') + "\nПорталов: " + level.portalCells.Length +
                            (open ? best > 0 ? "\nРекорд: " + best : "\nРекорда нет" : "\nЗакрыто");
+                }
+
                 // First level on the player's left (local +X).
                 var card = WorldUi.Button(_levels, "Level" + i, text, new Vector3(-(i - (count - 1) * 0.5f) * spacing, 0.004f, -0.02f),
-                    () => runtime.RestartLevel(index), 0.12f, 0.115f, WorldUi.Small);
+                    () => runtime.RestartLevel(index), width, 0.12f, WorldUi.Small);
                 card.Interactable = open;
             }
 
@@ -145,12 +159,21 @@ namespace RuneDefense.UI
             _resultStats.text = $"Кристалл: {(crystal != null ? crystal.Hp : 0)} / {(crystal != null ? crystal.MaxHp : 0)}   " +
                                 $"Волна: {context.Waves.CurrentWaveIndex + 1} из {context.Waves.WaveCount}";
 
-            var count = runtime.Library != null ? runtime.Library.Count : 1;
-            var hasNext = victory && runtime.LevelIndex + 1 < count;
+            if (context.Waves.IsEndless)
+            {
+                _resultTitle.text = "ОСАДА ОКОНЧЕНА";
+                _resultStats.text = $"Отбито волн: {context.Waves.CompletedWaves}";
+                _resultExtra.text = runtime.NewRecord ? "Новый рекорд!" : $"Рекорд: {SaveService.EndlessBestWave} волн";
+                _next.gameObject.SetActive(false);
+                return;
+            }
+
+            var campaign = runtime.Library != null ? runtime.Library.CampaignCount : 1;
+            var hasNext = victory && runtime.LevelIndex + 1 < campaign;
             _next.gameObject.SetActive(hasNext);
             _resultExtra.text = !victory ? "Совет: ставьте защитников у поворотов дороги"
                 : hasNext ? "Открыта следующая застава"
-                : "Кампания пройдена! Все заставы защищены";
+                : "Кампания пройдена! Открыта Бесконечная осада";
         }
 
         private void HandleFlow(GameRuntime.Flow flow)

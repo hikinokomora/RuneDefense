@@ -28,16 +28,19 @@ namespace RuneDefense.Gameplay.Waves
         /// <summary>Parent transform for newly created enemies (keeps the hierarchy tidy).</summary>
         public Transform DefaultParent { get; set; }
 
+        /// <summary>True when the active enemy cap is reached; spawns must wait.</summary>
+        public bool AtCapacity => Registry != null && Registry.ActiveCount >= PerformanceBudget.MaxEnemies;
+
         /// <summary>Takes an enemy from its pool, initializes it on the route and returns it.</summary>
-        public Enemy Spawn(EnemyDefinition definition, PathRoute route, int portalIndex)
+        public Enemy Spawn(EnemyDefinition definition, PathRoute route, int portalIndex, float healthMultiplier = 1f)
         {
-            if (definition == null || route == null) return null;
+            if (definition == null || route == null || AtCapacity) return null;
 
             ObjectPool<Enemy> pool = GetPool(definition);
             Enemy enemy = pool.Get();
             if (enemy == null) return null;
 
-            enemy.Initialize(definition, route, portalIndex, Registry, Router);
+            enemy.Initialize(definition, route, portalIndex, Registry, Router, healthMultiplier);
             return enemy;
         }
 

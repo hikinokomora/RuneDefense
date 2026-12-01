@@ -174,15 +174,25 @@ namespace RuneDefense.Gameplay.Data
         {
             int portalCount = level.portalCells != null ? level.portalCells.Length : 0;
 
-            if (level.waves == null || level.waves.Count == 0)
+            if (level.IsEndless)
+            {
+                var e = level.endless;
+                if (e.goblin == null || e.orc == null || e.wraith == null || e.boss == null)
+                    errors.Add("endless config misses an enemy definition.");
+                if (level.waves == null || level.waves.Count == 0) return;
+            }
+            else if (level.waves == null || level.waves.Count == 0)
             {
                 errors.Add("waves is empty; at least one wave is required.");
                 return;
             }
 
+            var usedPortals = new HashSet<int>();
             for (int w = 0; w < level.waves.Count; w++)
             {
                 WaveDefinition wave = level.waves[w];
+                if (wave != null && wave.groups != null)
+                    for (int g = 0; g < wave.groups.Count; g++) usedPortals.Add(wave.groups[g].portalIndex);
                 if (wave == null)
                 {
                     errors.Add($"waves[{w}] is null.");
@@ -215,6 +225,9 @@ namespace RuneDefense.Gameplay.Data
                     }
                 }
             }
+
+            for (int p = 0; p < portalCount; p++)
+                if (!usedPortals.Contains(p)) errors.Add($"portal {p} never spawns an enemy.");
         }
     }
 }

@@ -51,16 +51,17 @@ MonoBehaviour:
     - {x: 5, y: 5}
     - {x: 5, y: 3}
     - {x: 3, y: 3}
-  startingMana: 140
-  passiveManaPerSecond: 1.3
+  startingMana: 150
+  passiveManaPerSecond: 1.35
   crystalHealth: 100
   earlyStartManaBonus: 10
   waves:
-  - {fileID: 11400000, guid: 3b41077989299644eb9ec8248d820b47, type: 2}
-  - {fileID: 11400000, guid: 357b53e82c000d74899aea4b8a9bc487, type: 2}
-  - {fileID: 11400000, guid: c5a00fcdd23900443b39f78d4a11bd07, type: 2}
-  - {fileID: 11400000, guid: 7e8b2ad019e147e4886f322e50ddf12a, type: 2}
-  - {fileID: 11400000, guid: 8269800e95854f840b9aa7483946b4df, type: 2}
-  - {fileID: 11400000, guid: 7d737fdb1549d5041a16e87b746c788b, type: 2}
-  - {fileID: 11400000, guid: 2006a82080f36a248b9a28ced7181930, type: 2}
-  - {fileID: 11400000, guid: 8d5879cf32d55004cb131166eb272522, type: 2}
+  - {fileID: 11400000, guid: 6ab0b963f8ff0d647b187d2148409274, type: 2}
+  - {fileID: 11400000, guid: 27d3f8f52107069429cb2d78e52704bf, type: 2}
+  - {fileID: 11400000, guid: 3f7fe7ca20391df4fb35f86805902c4e, type: 2}
+  - {fileID: 11400000, guid: 4a73939f3ce8d9747878b1bf11313f8e, type: 2}
+  - {fileID: 11400000, guid: 870b3743aa88a1a4dbf61779b170e8a3, type: 2}
+  - {fileID: 11400000, guid: 7ebf00fd7bcaf3c4a9413edaa243561d, type: 2}
+  - {fileID: 11400000, guid: 125f6d036579c044893ef4a0756f68e1, type: 2}
+  - {fileID: 11400000, guid: a3afcec986424694a9cd40076cc8b7cb, type: 2}
+  endless: {fileID: 0}

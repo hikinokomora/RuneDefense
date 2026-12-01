@@ -1,0 +1,28 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0f9ef3eaecfd549439a8412207de7d70, type: 3}
+  m_Name: EndlessConfig
+  m_EditorClassIdentifier: Assembly-CSharp::RuneDefense.Gameplay.Data.EndlessConfig
+  goblin: {fileID: 11400000, guid: 33d9ab3c44aaec34399177f2fd47a31f, type: 2}
+  orc: {fileID: 11400000, guid: ea8d7afb6c35d584d8bcbe728e4dca02, type: 2}
+  wraith: {fileID: 11400000, guid: 8feb885be11aef0438cf30e6924f32e0, type: 2}
+  boss: {fileID: 11400000, guid: c435686d59a40b94ca05f817ea7b4cdd, type: 2}
+  healthGrowth: 1.12
+  bossEvery: 5
+  goblinsBase: 6
+  goblinsPerWave: 2
+  orcsFromWave: 3
+  orcsPerWave: 1
+  wraithsFromWave: 4
+  wraithsPerWave: 1
+  spawnInterval: 1.1
+  prepSeconds: 10

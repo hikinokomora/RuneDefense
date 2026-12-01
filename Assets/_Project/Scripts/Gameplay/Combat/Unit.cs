@@ -136,7 +136,7 @@ namespace RuneDefense.Gameplay.Combat
             cooldown = UnitStats.AttackInterval(definition, level);
 
             float damage = UnitStats.Damage(definition, level);
-            if (damage > 0f) target.ApplyDamage(damage);
+            if (damage > 0f) target.ApplyHit(damage);
 
             UnitEventRouter r = router;
             if (r != null && r.OnAttack != null) r.OnAttack(this);
@@ -165,7 +165,7 @@ namespace RuneDefense.Gameplay.Combat
                 if (enemy == null || !enemy.IsAlive) continue;
                 if ((enemy.transform.position - worldPosition).sqrMagnitude > sqrRadius) continue;
 
-                enemy.ApplyDamage(damage);
+                enemy.ApplyHit(damage);
                 hitAny = true;
             }
 

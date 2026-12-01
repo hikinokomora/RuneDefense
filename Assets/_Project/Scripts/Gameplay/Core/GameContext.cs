@@ -148,7 +148,17 @@ namespace RuneDefense.Gameplay.Core
 
         private void PrewarmEnemies(LevelConfig level)
         {
-            if (level.waves == null || Spawner == null) return;
+            if (Spawner == null) return;
+            if (level.IsEndless)
+            {
+                // Generated waves reuse these pools; the active cap bounds how many are alive at once.
+                Spawner.Prewarm(level.endless.goblin, 24, EnemyRoot);
+                Spawner.Prewarm(level.endless.orc, 12, EnemyRoot);
+                Spawner.Prewarm(level.endless.wraith, 12, EnemyRoot);
+                Spawner.Prewarm(level.endless.boss, 3, EnemyRoot);
+            }
+
+            if (level.waves == null) return;
 
             for (int w = 0; w < level.waves.Count; w++)
             {

@@ -15,10 +15,10 @@ MonoBehaviour:
   displayNameRu: "\u041A\u0430\u043C\u0435\u043D\u043D\u044B\u0439 \u0433\u043E\u043B\u0435\u043C"
   prefab: {fileID: 2138326094006254512, guid: 519bc69fc93f2c24e89a535b2611d473, type: 3}
   icon: {fileID: 0}
-  manaCost: 80
-  damage: 35
+  manaCost: 70
+  damage: 55
   rangeCells: 1.4
-  attackIntervalSeconds: 1.6
+  attackIntervalSeconds: 1.5
   attackKind: 0
-  aoeRadiusCells: 1.4
+  aoeRadiusCells: 0
   slowFactor: 0

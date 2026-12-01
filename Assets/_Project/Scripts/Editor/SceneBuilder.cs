@@ -69,9 +69,11 @@ namespace RuneDefense.Editor
             {
                 AssetDatabase.LoadAssetAtPath<LevelConfig>($"{DataFolderRoot}/Levels/Level1.asset"),
                 AssetDatabase.LoadAssetAtPath<LevelConfig>($"{DataFolderRoot}/Levels/Level2.asset"),
-                AssetDatabase.LoadAssetAtPath<LevelConfig>($"{DataFolderRoot}/Levels/Level3.asset")
+                AssetDatabase.LoadAssetAtPath<LevelConfig>($"{DataFolderRoot}/Levels/Level3.asset"),
+                AssetDatabase.LoadAssetAtPath<LevelConfig>($"{DataFolderRoot}/Levels/LevelEndless.asset")
             });
             SetRef(runtime, "library", library);
+            SetRef(runtime, "slap", AssetDatabase.LoadAssetAtPath<SlapSettings>($"{DataFolderRoot}/SlapSettings.asset"));
             // --- Light -------------------------------------------------------------
             var lightGo = new GameObject("KeyLight");
             var light = lightGo.AddComponent<Light>();
@@ -168,6 +170,8 @@ namespace RuneDefense.Editor
 
             var poke = summon.AddComponent<PokeInput>();
             SetRef(poke, "placer", handPlacer);
+            SetRef(poke, "runtime", runtime);
+            SetHandRefs(poke, "hands", leftHand.hand, rightHand.hand);
 
             var controller = app.AddComponent<ControllerDriver>();
             SetRef(controller, "rig", rig);

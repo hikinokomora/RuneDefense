@@ -41,8 +41,13 @@ namespace RuneDefense.Gameplay.Data
         [Min(0)]
         public int earlyStartManaBonus = 10;
 
-        [Tooltip("Waves in play order.")]
+        [Tooltip("Waves in play order. Endless levels may leave this empty; waves are generated after it.")]
         public List<WaveDefinition> waves = new List<WaveDefinition>(8);
+
+        [Tooltip("Set for the endless siege: waves continue forever by this curve.")]
+        public EndlessConfig endless;
+
+        public bool IsEndless => endless != null;
 
         /// <summary>Grid cell nearest to the crystal, used as the end of every route.</summary>
         public Vector2Int CenterCell => new Vector2Int(gridSize / 2, gridSize / 2);

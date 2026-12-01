@@ -30,4 +30,10 @@
 | 2 | I08 атомарная постановка, блок после GameOver, подсветка слияния | done | `EvaluateDrop` до списания; `CanInteract` только в `Playing`; сценарий: drop on road returns | — |
 | 2 | I09 настоящее слияние | done | сценарий: `shelf drop on same unit merges (level 2)`, `lifted unit moves to a free cell`; ADR-016 | — |
 | 2 | Текст сквозь геометрию, шрифт без кириллицы на Android | done | шейдер `RuneDefense/WorldText`, `Resources/Fonts/UiFont.ttf` (Inter, OFL); `eye_menu.png` без просвечивания | — |
+| 3 | I10 все порталы задействованы | done | `LevelValidator`: «portal N never spawns» — OK для 3 карт; таблицы волн в `ContentGenerator` (Spread по всем порталам) | — |
+| 3 | I11 огонь: урон за тик и DPS | done | 6 урона / 0.5 с = 12 DPS на цель по площади (не 8 и не 32), радиус растёт с уровнем; ADR-019 | — |
+| 3 | Роли юнитов (броня) | partial | `smart1`: только лучники, победа везде → броня; `smart4`: L1–L3 победа с огнём, големом и лучником (кристалл 40/74/66) | лёд не выбирает бот; L1 смягчён после smart4 — перепроверить |
+| 3 | Эндлесс «Бесконечная осада» | partial (код) | `EndlessWaveGenerator`, `EndlessConfig` (HP ×1.12/волна, босс каждые 5), рекорд `rd_endless_best_wave`, карточка после кампании | прогон в Play Mode |
+| 3 | Шлепок по врагу | partial (код) | `GameRuntime.TrySlap`, `SlapSettings` (15 маны, 2 с, босс 5 %); палец без щипка, кончик контроллера с вибрацией, ПКМ на ПК | прогон и проверка экономики |
+| 3 | Поражение достижимо | partial | `L1_mixed`: DEFEAT на волне 3 (старый баланс) | повторить на текущих числах ленивым ботом |
 | 1 | APK из текущего HEAD | partial | `docs/BUILD.md`: `efb37b9`, 57 727 560 Б, `result=Succeeded errors=0` | запуск на Quest по чеклисту `docs/BUILD.md` (человек) |

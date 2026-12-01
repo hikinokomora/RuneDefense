@@ -1,15 +1,19 @@
+using RuneDefense.Runtime;
 using RuneDefense.UI;
 using UnityEngine;
 
 namespace RuneDefense.MR
 {
     /// <summary>
-    /// Feeds tracked index fingertips to the board keys once per frame. A hand that carries a
-    /// figurine does not press keys, so a drop near a key never triggers it.
+    /// Feeds tracked index fingertips to the board keys and slaps enemies the fingertip touches.
+    /// A hand that carries a figurine or pinches does neither, so moving units never presses keys
+    /// or spends mana on an accidental slap.
     /// </summary>
     public sealed class PokeInput : MonoBehaviour
     {
         [SerializeField] private HandPlacer placer;
+        [SerializeField] private GameRuntime runtime;
+        [SerializeField] private OVRHand[] hands = new OVRHand[2];
 
         private void Update()
         {
@@ -22,6 +26,11 @@ namespace RuneDefense.MR
                 var position = tip.position;
                 var buttons = DiegeticButton.Active;
                 for (var i = 0; i < buttons.Count; i++) buttons[i].CheckFingertip(position);
+
+                if (runtime == null || !runtime.CanInteract) continue;
+                if (hand < hands.Length && hands[hand] != null && hands[hand].GetFingerIsPinching(OVRHand.HandFinger.Index)) continue;
+                var enemy = runtime.FindEnemyNear(position);
+                if (enemy != null) runtime.TrySlap(enemy);
             }
         }
     }

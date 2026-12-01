@@ -62,24 +62,44 @@ namespace RuneDefense.Editor
             PrefabUtility.SaveAsPrefabAsset(portal, BoardPrefabFolder + "/Portal.prefab");
             UnityEngine.Object.DestroyImmediate(portal);
 
-            // Enemies: hp, speed in cells per second, crystal damage, mana reward, slow immunity.
-            var goblinDef = CreateEnemyDefinition("Goblin", "Гоблин", goblin, 55f, 0.6f, 5, 5, false);
-            var orcDef = CreateEnemyDefinition("Orc", "Орк", orc, 160f, 0.4f, 10, 10, false);
-            var wraithDef = CreateEnemyDefinition("Wraith", "Призрак", wraith, 70f, 0.85f, 8, 7, true);
-            var trollDef = CreateEnemyDefinition("Troll", "Тролль", troll, 700f, 0.35f, 30, 50, false);
+            // Single source of balance numbers (mirrored in docs/GAMEPLAY.md, ADR-019).
+            // Enemies: hp, speed in cells per second, crystal damage, mana reward, slow immunity, slap response.
+            // Armor is flat per hit (at least 20 % of a hit gets through), see ADR-019.
+            var goblinDef = CreateEnemyDefinition("Goblin", "Гоблин", goblin, 50f, 0.7f, 5, 4, false, SlapResponse.Kill, 0f);
+            var orcDef = CreateEnemyDefinition("Orc", "Орк", orc, 200f, 0.42f, 10, 12, false, SlapResponse.FinishWounded, 7f);
+            var wraithDef = CreateEnemyDefinition("Wraith", "Призрак", wraith, 70f, 0.95f, 8, 7, true, SlapResponse.FinishWounded, 0f);
+            var trollDef = CreateEnemyDefinition("Troll", "Тролль", troll, 1000f, 0.33f, 40, 60, false, SlapResponse.Chip, 10f);
 
-            // Units: cost, damage, range, interval, kind, aoe radius, slow factor.
-            var archerDef = CreateUnitDefinition("Archer", "Лучник", archer, 30, 14f, 1.6f, 1f,
-                UnitAttackKind.SingleTarget, 1f, 0f);
-            var frostDef = CreateUnitDefinition("FrostSpirit", "Ледяной дух", frost, 45, 0f, 1.3f, 0.5f,
-                UnitAttackKind.SlowAura, 1.3f, 0.45f);
-            var fireDef = CreateUnitDefinition("FireTotem", "Огненный тотем", fire, 60, 8f, 1f, 0.25f,
-                UnitAttackKind.AreaOfEffect, 1f, 0f);
-            var golemDef = CreateUnitDefinition("StoneGolem", "Каменный голем", golem, 80, 35f, 1.4f, 1.6f,
-                UnitAttackKind.SingleTarget, 1.4f, 0f);
+            // Units: cost, damage per hit/tick, range in cells, interval, kind, aoe radius (unused), slow factor.
+            var archerDef = CreateUnitDefinition("Archer", "Лучник", archer, 35, 10f, 1.5f, 0.8f,
+                UnitAttackKind.SingleTarget, 0f, 0f);
+            var frostDef = CreateUnitDefinition("FrostSpirit", "Ледяной дух", frost, 40, 0f, 1.5f, 0.5f,
+                UnitAttackKind.SlowAura, 0f, 0.4f);
+            var fireDef = CreateUnitDefinition("FireTotem", "Огненный тотем", fire, 50, 6f, 1.3f, 0.5f,
+                UnitAttackKind.AreaOfEffect, 0f, 0f);
+            var golemDef = CreateUnitDefinition("StoneGolem", "Каменный голем", golem, 70, 55f, 1.4f, 1.5f,
+                UnitAttackKind.SingleTarget, 0f, 0f);
 
-            var waves = CreateWaves(goblinDef, orcDef, wraithDef, trollDef);
-            var level = CreateLevel(waves, "Level1", "Лесная застава", 100, 1.0f,
+            var slap = CreateSlapSettings();
+
+            var g = goblinDef;
+            var o = orcDef;
+            var w = wraithDef;
+            var t = trollDef;
+
+            // Waves: groups marked "spread" are split over every portal of the level.
+            var wavesL1 = CreateWaveSet("L1", 2, 15f, new[]
+            {
+                new[] { Spread(g, 6, 1.6f) },
+                new[] { Spread(g, 12, 1.1f) },
+                new[] { Spread(g, 12, 1f), Spread(o, 2, 2.5f, 5f) },
+                new[] { Spread(g, 18, 0.8f), Spread(o, 4, 2.5f, 4f) },
+                new[] { Spread(g, 16, 0.8f), Spread(w, 6, 1.4f, 3f), Spread(o, 2, 2.5f, 8f) },
+                new[] { Spread(g, 18, 0.7f), Spread(w, 6, 1.3f, 4f) },
+                new[] { Spread(o, 6, 2f), Spread(w, 8, 1.2f, 3f), Spread(g, 14, 0.7f, 8f) },
+                new[] { Spread(g, 20, 0.7f), Spread(o, 6, 2.2f, 4f), Spread(w, 6, 1.3f, 6f), At(t, 1, 0, 1f, 10f) }
+            });
+            var level = CreateLevel(wavesL1, "Level1", "Лесная застава", 110, 1.2f,
                 new[] { new Vector2Int(0, 0), new Vector2Int(6, 6) },
                 new[]
                 {
@@ -87,18 +107,39 @@ namespace RuneDefense.Editor
                     new[] { new Vector2Int(6, 6), new Vector2Int(3, 6), new Vector2Int(0, 6), new Vector2Int(0, 3), new Vector2Int(3, 3) }
                 });
 
-            var wavesMedium = CloneWaves(waves, "Medium", 1.15f, 3);
-            CreateLevel(wavesMedium, "Level2", "Пепельная пустошь", 120, 1.15f,
-                new[] { new Vector2Int(0, 0), new Vector2Int(6, 0), new Vector2Int(6, 6) },
-                new[]
-                {
-                    new[] { new Vector2Int(0, 0), new Vector2Int(4, 0), new Vector2Int(4, 2), new Vector2Int(1, 2), new Vector2Int(1, 3), new Vector2Int(3, 3) },
-                    new[] { new Vector2Int(6, 0), new Vector2Int(6, 4), new Vector2Int(3, 4), new Vector2Int(3, 3) },
-                    new[] { new Vector2Int(6, 6), new Vector2Int(2, 6), new Vector2Int(2, 4), new Vector2Int(4, 4), new Vector2Int(4, 3), new Vector2Int(3, 3) }
-                });
+            var wavesL2 = CreateWaveSet("L2", 3, 14f, new[]
+            {
+                new[] { Spread(g, 9, 1.5f) },
+                new[] { Spread(g, 15, 1f), Spread(w, 3, 1.6f, 4f) },
+                new[] { Spread(g, 15, 1f), Spread(o, 3, 2.5f, 4f) },
+                new[] { Spread(g, 21, 0.8f), Spread(o, 6, 2.2f, 4f), Spread(w, 3, 1.5f, 7f) },
+                new[] { Spread(g, 18, 0.8f), Spread(w, 9, 1.3f, 3f), Spread(o, 3, 2.5f, 6f) },
+                new[] { Spread(g, 27, 0.6f), Spread(w, 9, 1.2f, 3f), Spread(o, 3, 2.5f, 8f) },
+                new[] { Spread(o, 9, 1.9f), Spread(w, 9, 1.2f, 3f), Spread(g, 15, 0.7f, 8f) },
+                new[] { Spread(g, 24, 0.7f), Spread(o, 6, 2f, 4f), Spread(w, 9, 1.3f, 6f), At(t, 1, 1, 1f, 10f) }
+            });
+            var layoutL2Portals = new[] { new Vector2Int(0, 0), new Vector2Int(6, 0), new Vector2Int(6, 6) };
+            var layoutL2Routes = new[]
+            {
+                new[] { new Vector2Int(0, 0), new Vector2Int(4, 0), new Vector2Int(4, 2), new Vector2Int(1, 2), new Vector2Int(1, 3), new Vector2Int(3, 3) },
+                new[] { new Vector2Int(6, 0), new Vector2Int(6, 4), new Vector2Int(3, 4), new Vector2Int(3, 3) },
+                new[] { new Vector2Int(6, 6), new Vector2Int(2, 6), new Vector2Int(2, 4), new Vector2Int(4, 4), new Vector2Int(4, 3), new Vector2Int(3, 3) }
+            };
+            CreateLevel(wavesL2, "Level2", "Пепельная пустошь", 110, 1.1f, layoutL2Portals, layoutL2Routes);
 
-            var wavesHard = CloneWaves(waves, "Hard", 1.3f, 4);
-            CreateLevel(wavesHard, "Level3", "Ледяная цитадель", 140, 1.3f,
+            // Ice citadel: a third or more of every wave are wraiths, which ignore frost.
+            var wavesL3 = CreateWaveSet("L3", 4, 14f, new[]
+            {
+                new[] { Spread(g, 8, 1.5f), Spread(w, 4, 1.8f, 3f) },
+                new[] { Spread(g, 12, 1.2f), Spread(w, 4, 1.6f, 4f) },
+                new[] { Spread(g, 12, 1.1f), Spread(o, 4, 2.5f, 5f), Spread(w, 4, 1.5f, 8f) },
+                new[] { Spread(g, 20, 0.8f), Spread(o, 4, 2.5f, 4f), Spread(w, 12, 1.2f, 5f) },
+                new[] { Spread(w, 16, 1.1f), Spread(o, 8, 2f, 4f), Spread(g, 12, 0.8f, 6f) },
+                new[] { Spread(g, 28, 0.6f), Spread(w, 16, 1.1f, 3f) },
+                new[] { Spread(o, 8, 2f), Spread(w, 16, 1.1f, 3f), Spread(g, 12, 0.8f, 8f) },
+                new[] { Spread(g, 24, 0.7f), Spread(o, 8, 2f, 4f), Spread(w, 16, 1.2f, 6f), At(t, 1, 0, 1f, 10f), At(t, 1, 3, 1f, 16f) }
+            });
+            CreateLevel(wavesL3, "Level3", "Ледяная цитадель", 150, 1.35f,
                 new[] { new Vector2Int(0, 0), new Vector2Int(6, 0), new Vector2Int(0, 6), new Vector2Int(6, 6) },
                 new[]
                 {
@@ -108,11 +149,150 @@ namespace RuneDefense.Editor
                     new[] { new Vector2Int(6, 6), new Vector2Int(4, 6), new Vector2Int(4, 5), new Vector2Int(5, 5), new Vector2Int(5, 3), new Vector2Int(3, 3) }
                 });
 
+            // Endless siege on the three-portal board; no new art.
+            var endless = CreateEndlessConfig(goblinDef, orcDef, wraithDef, trollDef);
+            var endlessLevel = CreateLevel(new List<WaveDefinition>(), "LevelEndless", "Бесконечная осада", 150, 1.2f,
+                layoutL2Portals, layoutL2Routes);
+            endlessLevel.endless = endless;
+            EditorUtility.SetDirty(endlessLevel);
+
+            DeleteLegacyWaves();
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
 
-            Debug.Log($"[Content] generated: 4 enemies, 4 units, {waves.Count} waves, level '{level.name}'");
+            Debug.Log($"[Content] generated: 4 enemies, 4 units, 3 campaign levels, endless, slap cost {slap.manaCost}, level '{level.name}'");
             if (Application.isBatchMode) EditorApplication.Exit(0);
+        }
+
+        private struct GroupSpec
+        {
+            public EnemyDefinition Enemy;
+            public int Count;
+            public float Interval;
+            public float Delay;
+            public int Portal;
+        }
+
+        /// <summary>Group split over every portal of the level (remainder to the first portals).</summary>
+        private static GroupSpec Spread(EnemyDefinition enemy, int count, float interval, float delay = 0f)
+        {
+            return new GroupSpec { Enemy = enemy, Count = count, Interval = interval, Delay = delay, Portal = -1 };
+        }
+
+        private static GroupSpec At(EnemyDefinition enemy, int count, int portal, float interval, float delay)
+        {
+            return new GroupSpec { Enemy = enemy, Count = count, Interval = interval, Delay = delay, Portal = portal };
+        }
+
+        private static List<WaveDefinition> CreateWaveSet(string prefix, int portals, float prepTime, GroupSpec[][] waves)
+        {
+            var result = new List<WaveDefinition>(waves.Length);
+            for (var i = 0; i < waves.Length; i++)
+            {
+                var path = $"{DataFolder}/Waves/{prefix}_W{i + 1}.asset";
+                var asset = AssetDatabase.LoadAssetAtPath<WaveDefinition>(path);
+                if (asset == null)
+                {
+                    asset = ScriptableObject.CreateInstance<WaveDefinition>();
+                    AssetDatabase.CreateAsset(asset, path);
+                }
+
+                asset.displayNameRu = $"Волна {i + 1}";
+                asset.prepTimeSeconds = prepTime;
+                asset.groups = new List<WaveGroup>(8);
+                foreach (var spec in waves[i])
+                {
+                    if (spec.Portal >= 0)
+                    {
+                        asset.groups.Add(Group(spec, spec.Count, spec.Portal, spec.Delay));
+                        continue;
+                    }
+
+                    for (var p = 0; p < portals; p++)
+                    {
+                        var count = spec.Count / portals + (p < spec.Count % portals ? 1 : 0);
+                        if (count > 0) asset.groups.Add(Group(spec, count, p, spec.Delay + p * 0.5f));
+                    }
+                }
+
+                EditorUtility.SetDirty(asset);
+                result.Add(asset);
+            }
+
+            return result;
+        }
+
+        private static WaveGroup Group(GroupSpec spec, int count, int portal, float delay)
+        {
+            return new WaveGroup
+            {
+                enemy = spec.Enemy,
+                count = count,
+                portalIndex = portal,
+                intervalSeconds = spec.Interval,
+                startDelaySeconds = delay,
+                healthMultiplier = 1f
+            };
+        }
+
+        private static SlapSettings CreateSlapSettings()
+        {
+            var path = $"{DataFolder}/SlapSettings.asset";
+            var asset = AssetDatabase.LoadAssetAtPath<SlapSettings>(path);
+            if (asset == null)
+            {
+                asset = ScriptableObject.CreateInstance<SlapSettings>();
+                AssetDatabase.CreateAsset(asset, path);
+            }
+
+            asset.manaCost = 15;
+            asset.cooldownSeconds = 2f;
+            asset.woundedThreshold = 0.5f;
+            asset.chipFraction = 0.15f;
+            asset.bossFraction = 0.05f;
+            asset.hitRadiusMeters = 0.03f;
+            EditorUtility.SetDirty(asset);
+            return asset;
+        }
+
+        private static EndlessConfig CreateEndlessConfig(EnemyDefinition goblin, EnemyDefinition orc, EnemyDefinition wraith,
+            EnemyDefinition troll)
+        {
+            var path = $"{DataFolder}/Levels/EndlessConfig.asset";
+            var asset = AssetDatabase.LoadAssetAtPath<EndlessConfig>(path);
+            if (asset == null)
+            {
+                asset = ScriptableObject.CreateInstance<EndlessConfig>();
+                AssetDatabase.CreateAsset(asset, path);
+            }
+
+            asset.goblin = goblin;
+            asset.orc = orc;
+            asset.wraith = wraith;
+            asset.boss = troll;
+            asset.healthGrowth = 1.12f;
+            asset.bossEvery = 5;
+            asset.goblinsBase = 6;
+            asset.goblinsPerWave = 2f;
+            asset.orcsFromWave = 3;
+            asset.orcsPerWave = 1f;
+            asset.wraithsFromWave = 4;
+            asset.wraithsPerWave = 1f;
+            asset.spawnInterval = 1.1f;
+            asset.prepSeconds = 10f;
+            EditorUtility.SetDirty(asset);
+            return asset;
+        }
+
+        /// <summary>Wave assets of the old naming (Wave1, Wave1_Medium, ...) are replaced by L1_W1 etc.</summary>
+        private static void DeleteLegacyWaves()
+        {
+            foreach (var guid in AssetDatabase.FindAssets("t:WaveDefinition", new[] { DataFolder + "/Waves" }))
+            {
+                var path = AssetDatabase.GUIDToAssetPath(guid);
+                var file = Path.GetFileNameWithoutExtension(path);
+                if (file.StartsWith("Wave")) AssetDatabase.DeleteAsset(path);
+            }
         }
 
         private static void EnsureRuntimeMaterial()
@@ -217,7 +397,8 @@ namespace RuneDefense.Editor
         }
 
         private static EnemyDefinition CreateEnemyDefinition(string assetName, string displayNameRu, GameObject prefab,
-            float maxHealth, float speedCellsPerSecond, int crystalDamage, int manaReward, bool immuneToSlow)
+            float maxHealth, float speedCellsPerSecond, int crystalDamage, int manaReward, bool immuneToSlow,
+            SlapResponse slapResponse, float armor)
         {
             var path = $"{DataFolder}/Enemies/{assetName}.asset";
             var asset = AssetDatabase.LoadAssetAtPath<EnemyDefinition>(path);
@@ -234,6 +415,8 @@ namespace RuneDefense.Editor
             asset.crystalDamage = crystalDamage;
             asset.manaReward = manaReward;
             asset.immuneToSlow = immuneToSlow;
+            asset.slapResponse = slapResponse;
+            asset.armor = armor;
 
             EditorUtility.SetDirty(asset);
             return asset;
@@ -263,92 +446,6 @@ namespace RuneDefense.Editor
 
             EditorUtility.SetDirty(asset);
             return asset;
-        }
-
-        private static List<WaveDefinition> CreateWaves(EnemyDefinition goblin, EnemyDefinition orc,
-            EnemyDefinition wraith, EnemyDefinition troll)
-        {
-            var waves = new List<WaveDefinition>(8);
-
-            waves.Add(CreateWave(1, 15f, goblin, 3, 0, 1.2f, goblin, 3, 1, 1.2f));
-            waves.Add(CreateWave(2, 15f, goblin, 5, 0, 1.0f, goblin, 5, 1, 1.0f));
-            waves.Add(CreateWave(3, 15f, goblin, 4, 0, 1.0f, goblin, 4, 1, 1.0f, orc, 2, 0, 1.4f));
-            waves.Add(CreateWave(4, 15f, goblin, 6, 0, 0.9f, goblin, 6, 1, 0.9f, orc, 3, 1, 1.3f));
-            waves.Add(CreateWave(5, 15f, goblin, 5, 0, 0.9f, goblin, 5, 1, 0.9f,
-                wraith, 1, 0, 2f, wraith, 1, 1, 2f, orc, 3, 0, 1.2f));
-            waves.Add(CreateWave(6, 15f, goblin, 7, 0, 0.8f, goblin, 7, 1, 0.8f,
-                wraith, 2, 0, 1.8f, wraith, 2, 1, 1.8f));
-            waves.Add(CreateWave(7, 15f, orc, 4, 0, 1.1f, orc, 4, 1, 1.1f,
-                wraith, 3, 0, 1.5f, wraith, 3, 1, 1.5f));
-            waves.Add(CreateWave(8, 15f, goblin, 6, 0, 0.8f, goblin, 6, 1, 0.8f,
-                orc, 2, 0, 1.2f, orc, 2, 1, 1.2f, wraith, 2, 0, 1.6f, wraith, 2, 1, 1.6f,
-                troll, 1, 0, 1f));
-
-            return waves;
-        }
-
-        private static WaveDefinition CreateWave(int index, float prepTime, params object[] groups)
-        {
-            var path = $"{DataFolder}/Waves/Wave{index}.asset";
-            var asset = AssetDatabase.LoadAssetAtPath<WaveDefinition>(path);
-            if (asset == null)
-            {
-                asset = ScriptableObject.CreateInstance<WaveDefinition>();
-                AssetDatabase.CreateAsset(asset, path);
-            }
-
-            asset.displayNameRu = $"Волна {index}";
-            asset.prepTimeSeconds = prepTime;
-            asset.groups = new List<WaveGroup>(groups.Length / 4);
-
-            for (var i = 0; i + 3 < groups.Length; i += 4)
-            {
-                asset.groups.Add(new WaveGroup
-                {
-                    enemy = (EnemyDefinition)groups[i],
-                    count = Convert.ToInt32(groups[i + 1]),
-                    portalIndex = Convert.ToInt32(groups[i + 2]),
-                    intervalSeconds = Convert.ToSingle(groups[i + 3]),
-                    startDelaySeconds = 0f
-                });
-            }
-
-            EditorUtility.SetDirty(asset);
-            return asset;
-        }
-
-        private static List<WaveDefinition> CloneWaves(List<WaveDefinition> source, string suffix, float multiplier, int portalCount)
-        {
-            var result = new List<WaveDefinition>(source.Count);
-
-            for (var i = 0; i < source.Count; i++)
-            {
-                var path = $"{DataFolder}/Waves/{source[i].name}_{suffix}.asset";
-                var clone = AssetDatabase.LoadAssetAtPath<WaveDefinition>(path);
-                if (clone == null)
-                {
-                    clone = ScriptableObject.CreateInstance<WaveDefinition>();
-                    AssetDatabase.CreateAsset(clone, path);
-                }
-
-                clone.displayNameRu = source[i].displayNameRu;
-                clone.prepTimeSeconds = Mathf.Max(8f, source[i].prepTimeSeconds - 2f);
-                clone.groups = new List<WaveGroup>(source[i].groups.Count);
-
-                for (var g = 0; g < source[i].groups.Count; g++)
-                {
-                    var group = source[i].groups[g];
-                    group.portalIndex = (g + i) % portalCount;
-                    group.count = Mathf.Max(1, Mathf.RoundToInt(group.count * multiplier));
-                    group.intervalSeconds = Mathf.Max(0.4f, group.intervalSeconds / multiplier);
-                    clone.groups.Add(group);
-                }
-
-                EditorUtility.SetDirty(clone);
-                result.Add(clone);
-            }
-
-            return result;
         }
 
         private static LevelConfig CreateLevel(List<WaveDefinition> waves, string assetName, string displayName,

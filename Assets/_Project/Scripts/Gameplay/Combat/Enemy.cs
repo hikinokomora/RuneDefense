@@ -52,7 +52,7 @@ namespace RuneDefense.Gameplay.Combat
 
         /// <summary>Resets state, registers in the registry and places the enemy at the portal.</summary>
         public void Initialize(EnemyDefinition definition, PathRoute route, int portalIndex,
-            EnemyRegistry registry, EnemyEventRouter router)
+            EnemyRegistry registry, EnemyEventRouter router, float healthMultiplier = 1f)
         {
             this.definition = definition;
             this.route = route;
@@ -60,7 +60,7 @@ namespace RuneDefense.Gameplay.Combat
             this.registry = registry;
             this.router = router;
 
-            maxHp = definition != null ? Mathf.Max(1f, definition.maxHealth) : 1f;
+            maxHp = definition != null ? Mathf.Max(1f, definition.maxHealth * Mathf.Max(0.01f, healthMultiplier)) : 1f;
             hp = maxHp;
             routeDistance = 0f;
             slowPercent = 0f;
@@ -109,7 +109,14 @@ namespace RuneDefense.Gameplay.Combat
             if (routeDistance >= route.Length) ReachedCrystal();
         }
 
-        /// <summary>Applies damage; kills the enemy when health reaches zero.</summary>
+        /// <summary>Unit hit: armor of the definition reduces it first.</summary>
+        public void ApplyHit(float amount)
+        {
+            if (definition != null) amount = definition.DamageAfterArmor(amount);
+            ApplyDamage(amount);
+        }
+
+        /// <summary>Applies damage as is (armor ignored); kills the enemy when health reaches zero.</summary>
         public void ApplyDamage(float amount)
         {
             if (!alive || amount <= 0f) return;

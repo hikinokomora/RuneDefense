@@ -111,6 +111,11 @@ namespace RuneDefense.MR
             }
 
             if (aDown) runtime.BeginWaves();
+
+            // The controller tip slaps enemies like a fingertip; a buzz confirms the hit.
+            var tipEnemy = runtime.FindEnemyNear(origin + direction * 0.04f);
+            if (tipEnemy != null && !_carrying && runtime.TrySlap(tipEnemy)) Buzz(0.9f, 0.12f);
+
             if (bDown)
             {
                 if (placer.IsHolding) placer.CancelHold();
@@ -145,11 +150,13 @@ namespace RuneDefense.MR
             _line.SetPosition(1, ray.GetPoint(length));
         }
 
-        private void HandleButtonPressed(DiegeticButton button)
+        private void HandleButtonPressed(DiegeticButton button) => Buzz(0.6f, 0.06f);
+
+        private void Buzz(float amplitude, float seconds)
         {
             if (_hapticController == OVRInput.Controller.None) return;
-            OVRInput.SetControllerVibration(0.5f, 0.6f, _hapticController);
-            _hapticUntil = Time.unscaledTime + 0.06f;
+            OVRInput.SetControllerVibration(0.5f, amplitude, _hapticController);
+            _hapticUntil = Time.unscaledTime + seconds;
         }
 
         private void TickHaptics()

@@ -15,7 +15,9 @@ MonoBehaviour:
   displayNameRu: "\u041F\u0440\u0438\u0437\u0440\u0430\u043A"
   prefab: {fileID: 1975777409551696763, guid: 02ff9ed149af7654d8d8f485e60f9742, type: 3}
   maxHealth: 70
-  speedCellsPerSecond: 0.85
+  speedCellsPerSecond: 0.95
+  armor: 0
   crystalDamage: 8
   manaReward: 7
   immuneToSlow: 1
+  slapResponse: 1

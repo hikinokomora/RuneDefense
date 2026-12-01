@@ -26,6 +26,13 @@ namespace RuneDefense.Gameplay.Data
         [Min(0f)]
         public float startDelaySeconds;
 
+        [Tooltip("Health multiplier for this group (endless scaling); 0 or 1 means unchanged.")]
+        [Min(0f)]
+        public float healthMultiplier;
+
+        /// <summary>Health multiplier with the unset value (0) treated as 1.</summary>
+        public float HealthScale => healthMultiplier > 0f ? healthMultiplier : 1f;
+
         /// <summary>Returns true when the group can be spawned without errors.</summary>
         public bool IsValid()
         {
