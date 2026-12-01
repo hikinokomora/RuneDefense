@@ -23,6 +23,8 @@ namespace RuneDefense.Runtime
 
         private readonly StringBuilder _log = new StringBuilder(2048);
         private Camera _camera;
+        private Mouse _mouse;
+        private Keyboard _keyboard;
 
         public static DesktopInputScenario Launch()
         {
@@ -31,14 +33,25 @@ namespace RuneDefense.Runtime
             return go.AddComponent<DesktopInputScenario>();
         }
 
-        private void Start() => StartCoroutine(Run());
+        private void Start()
+        {
+            if (File.Exists(ScenarioRunner.OutputFolder + "/desktop_input.log"))
+                File.Delete(ScenarioRunner.OutputFolder + "/desktop_input.log");
+            StartCoroutine(Run());
+        }
 
         private IEnumerator Run()
         {
             InputSystem.settings.editorInputBehaviorInPlayMode =
                 InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
             InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
-            GameRuntime.VerificationMode = true;
+            _mouse = InputSystem.AddDevice<Mouse>("ScenarioMouse");
+            _keyboard = InputSystem.AddDevice<Keyboard>("ScenarioKeyboard");
+            DesktopHandDriver.MouseOverride = _mouse;
+            DesktopHandDriver.KeyboardOverride = _keyboard;
+            // Real unlock rules apply; nothing here can win a level, and the tutorial flag is not written.
+            GameRuntime.VerificationMode = false;
+            OnboardingHints.TestMode = true;
 
             SurfacePlacer.ForgetPose();
             SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
@@ -54,8 +67,34 @@ namespace RuneDefense.Runtime
             yield return MoveMouse(new Vector3(0f, 0.75f, 0.35f), 4);
             Check("ghost visible before click", surface.transform.Find("PlacementGhost").gameObject.activeSelf);
             yield return Click();
-            Check("board placed by click", surface.IsPlaced && runtime.Context != null);
+            if (!Require("board placed by click", surface.IsPlaced && runtime.Context != null)) yield break;
             yield return null;
+            yield return null;
+            Check("main menu after placement", runtime.State == GameRuntime.Flow.Menu);
+            Capture("menu");
+            EyeCapture.Capture(runtime.BoardTransform, ScenarioRunner.OutputFolder + "/eye_menu.png");
+
+            yield return ClickButton("Levels");
+            var unlocked = SaveService.UnlockedLevels;
+            var lockedOk = true;
+            foreach (var button in DiegeticButton.Active)
+            {
+                if (button == null || !button.name.StartsWith("Level") || button.name == "Levels") continue;
+                var index = int.Parse(button.name.Substring(5));
+                lockedOk &= button.Interactable == (index < unlocked);
+            }
+            Check($"level cards follow saved unlocks ({unlocked} open)", lockedOk);
+            EyeCapture.Capture(runtime.BoardTransform, ScenarioRunner.OutputFolder + "/eye_levels.png");
+            yield return new WaitForSecondsRealtime(0.5f);
+            yield return ClickButton("Back");
+            Check("Назад returns to the main page", FindButton("Play") != null);
+            yield return new WaitForSecondsRealtime(0.5f);
+            yield return ClickButton("Play");
+            if (!Require("ИГРАТЬ opens the board", runtime.State == GameRuntime.Flow.Playing)) yield break;
+            yield return null;
+            var hints = FindAnyObjectByType<OnboardingHints>();
+            Check("tutorial step 1 (take a figurine)", hints.CurrentStep == 1);
+            EyeCapture.Capture(runtime.BoardTransform, ScenarioRunner.OutputFolder + "/eye_tutorial.png");
 
             var mana0 = runtime.Context.Economy.Mana;
             var units0 = runtime.transform.Find("Units").childCount;
@@ -71,6 +110,7 @@ namespace RuneDefense.Runtime
             yield return MoveMouse(shelfArcher.transform.position + runtime.BoardTransform.up * 0.03f, 2);
             yield return Press(true);
             Check("grab archer from shelf", placer.IsHolding && placer.Held == archer);
+            Check("tutorial step 2 (place it)", hints.CurrentStep == 2);
             yield return MoveMouse(cellWorld, 4);
             Capture("drag");
             yield return Press(false);
@@ -78,6 +118,7 @@ namespace RuneDefense.Runtime
             Check($"drop places one unit ({units0}->{units1})", units1 == units0 + 1);
             Check($"mana spent once ({mana0}->{runtime.Context.Economy.Mana})",
                 runtime.Context.Economy.Mana == mana0 - archer.manaCost);
+            Check("tutorial step 3 (start the wave)", hints.CurrentStep == 3);
 
             // 3. Release outside the board cancels without spending.
             var mana1 = runtime.Context.Economy.Mana;
@@ -96,29 +137,121 @@ namespace RuneDefense.Runtime
             yield return Press(false);
             Check("no unit after Esc", runtime.transform.Find("Units").childCount == units1);
 
-            // 5. Buttons: wave and pause.
+            // 5. Merge: a second archer from the shelf onto the first one.
+            var placed = (Gameplay.Combat.Unit)GetOccupant(runtime, cell);
+            var mana2 = runtime.Context.Economy.Mana;
+            yield return Drag(shelfArcher.transform.position + runtime.BoardTransform.up * 0.03f, cellWorld);
+            Check($"shelf drop on same unit merges (level {placed.Level})", placed.Level == 2 &&
+                runtime.transform.Find("Units").childCount == units1 && runtime.Context.Economy.Mana == mana2 - archer.manaCost);
+
+            // 6. Lift the placed unit and move it to another free cell.
+            var target = FindFreeCell(runtime, cell);
+            var targetWorld = runtime.Grid.CellToWorld(target);
+            yield return Drag(cellWorld + runtime.BoardTransform.up * 0.03f, targetWorld);
+            Check("lifted unit moves to a free cell", placed.Cell == target && GetOccupant(runtime, cell) == null &&
+                GetOccupant(runtime, target) == placed && !placed.IsCarried);
+
+            // 7. Dropping on the road is refused and the unit returns home.
+            var road = FindRoadCell(runtime);
+            yield return Drag(targetWorld + runtime.BoardTransform.up * 0.03f, runtime.Grid.CellToWorld(road));
+            Check("drop on road returns the unit", placed.Cell == target && GetOccupant(runtime, target) == placed && !placed.IsCarried);
+            Capture("after_moves");
+            EyeCapture.Capture(runtime.BoardTransform, ScenarioRunner.OutputFolder + "/eye_play.png");
+
+            // 8. Buttons: wave and pause.
             yield return ClickButton("Wave");
             Check("ВОЛНА starts the session", runtime.HasStarted);
+            Check("tutorial step 4 (rune)", hints.CurrentStep == 4);
+            yield return Key(UnityEngine.InputSystem.Key.Digit1);
+            Check("key 1 summons an archer into the hand", placer.IsHolding && placer.Held == archer);
+            Check("tutorial step 5 (menu)", hints.CurrentStep == 5);
+            yield return new WaitForSecondsRealtime(0.5f);
+            yield return ClickButton("TutorialSkip");
+            Check("tutorial finished by Дальше", hints.CurrentStep == 0);
+            yield return Key(UnityEngine.InputSystem.Key.Escape);
             yield return ClickButton("Pause");
             Check("ПАУЗА pauses", runtime.IsPaused);
+            yield return null;
+            Capture("pause");
+            EyeCapture.Capture(runtime.BoardTransform, ScenarioRunner.OutputFolder + "/eye_pause.png");
             // Buttons debounce repeated presses for 0.4 s.
             yield return new WaitForSecondsRealtime(0.5f);
-            yield return ClickButton("Pause");
-            Check("ПАУЗА resumes", !runtime.IsPaused);
+            yield return ClickButton("Resume");
+            Check("ПРОДОЛЖИТЬ resumes", runtime.State == GameRuntime.Flow.Playing);
 
+            Finish();
+        }
+
+        private bool Require(string step, bool ok)
+        {
+            Check(step, ok);
+            if (!ok)
+            {
+                _log.AppendLine("ABORTED at: " + step);
+                Finish();
+            }
+
+            return ok;
+        }
+
+        private void Finish()
+        {
             _log.AppendLine(Failures == 0 ? "RESULT PASS" : $"RESULT FAIL ({Failures})");
             Directory.CreateDirectory(ScenarioRunner.OutputFolder);
             File.WriteAllText(ScenarioRunner.OutputFolder + "/desktop_input.log", _log.ToString());
             Debug.Log("[DesktopInput]\n" + _log);
             GameRuntime.VerificationMode = false;
+            OnboardingHints.TestMode = false;
+            DesktopHandDriver.MouseOverride = null;
+            DesktopHandDriver.KeyboardOverride = null;
+            if (_mouse != null) InputSystem.RemoveDevice(_mouse);
+            if (_keyboard != null) InputSystem.RemoveDevice(_keyboard);
             Done = true;
+        }
+
+        private IEnumerator Drag(Vector3 from, Vector3 to)
+        {
+            yield return MoveMouse(from, 2);
+            yield return Press(true);
+            yield return MoveMouse(to, 4);
+            yield return Press(false);
+        }
+
+        private static MonoBehaviour GetOccupant(GameRuntime runtime, Vector2Int cell)
+        {
+            return runtime.Grid.TryGetCell(cell, out var data) ? data.occupant : null;
+        }
+
+        private static Vector2Int FindFreeCell(GameRuntime runtime, Vector2Int except)
+        {
+            var cells = runtime.Grid.PlaceableCells;
+            for (var i = cells.Count - 1; i >= 0; i--)
+                if (cells[i] != except && runtime.Grid.CanPlace(cells[i])) return cells[i];
+            return except;
+        }
+
+        private static Vector2Int FindRoadCell(GameRuntime runtime)
+        {
+            var size = runtime.Grid.Size;
+            for (var x = 0; x < size; x++)
+            for (var y = 0; y < size; y++)
+                if (runtime.Grid.TryGetCell(new Vector2Int(x, y), out var data) &&
+                    data.state == Gameplay.Core.CellState.Path && data.occupant == null &&
+                    new Vector2Int(x, y) != runtime.Context.Level.CenterCell)
+                    return new Vector2Int(x, y);
+            return Vector2Int.zero;
+        }
+
+        private static DiegeticButton FindButton(string name)
+        {
+            foreach (var button in DiegeticButton.Active)
+                if (button != null && button.name == name) return button;
+            return null;
         }
 
         private IEnumerator ClickButton(string name)
         {
-            DiegeticButton target = null;
-            foreach (var button in DiegeticButton.Active)
-                if (button != null && button.name == name) target = button;
+            var target = FindButton(name);
             if (target == null)
             {
                 Check($"button {name} exists", false);
@@ -139,7 +272,7 @@ namespace RuneDefense.Runtime
         {
             for (var i = 0; i < frames; i++)
             {
-                InputSystem.QueueStateEvent(Mouse.current, new MouseState { position = screen, buttons = _buttons });
+                InputSystem.QueueStateEvent(_mouse, new MouseState { position = screen, buttons = _buttons });
                 yield return null;
             }
 
@@ -152,7 +285,7 @@ namespace RuneDefense.Runtime
         private IEnumerator Press(bool down)
         {
             _buttons = (ushort)(down ? 1 : 0);
-            InputSystem.QueueStateEvent(Mouse.current, new MouseState { position = _position, buttons = _buttons });
+            InputSystem.QueueStateEvent(_mouse, new MouseState { position = _position, buttons = _buttons });
             yield return null;
             yield return null;
         }
@@ -165,10 +298,10 @@ namespace RuneDefense.Runtime
 
         private IEnumerator Key(Key key)
         {
-            InputSystem.QueueStateEvent(Keyboard.current, new KeyboardState(key));
+            InputSystem.QueueStateEvent(_keyboard, new KeyboardState(key));
             yield return null;
             yield return null;
-            InputSystem.QueueStateEvent(Keyboard.current, new KeyboardState());
+            InputSystem.QueueStateEvent(_keyboard, new KeyboardState());
             yield return null;
         }
 

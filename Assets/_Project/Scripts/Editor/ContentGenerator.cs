@@ -41,6 +41,9 @@ namespace RuneDefense.Editor
         {
             EnsureFolders();
             EnsureRuntimeMaterial();
+            EnsureTextMaterial();
+            EnsureMaterial("Shelf_Wood", new Color(0.42f, 0.28f, 0.17f));
+            EnsureMaterial("Pedestal_Stone", new Color(0.46f, 0.46f, 0.5f));
 
             // Models are the Blender miniatures in Art/Models/Miniatures (Tools/art/create_miniatures.py),
             // one shared palette material; meshes are FBX sub-assets, so prefabs never hold scene-only meshes.
@@ -129,6 +132,41 @@ namespace RuneDefense.Editor
             // instancing, otherwise URP strips the instanced shader variant from the player.
             material.enableInstancing = true;
             EditorUtility.SetDirty(material);
+        }
+
+        /// <summary>Resources material for world labels, so the depth-tested text shader ships in the build.</summary>
+        private static void EnsureTextMaterial()
+        {
+            const string path = "Assets/Resources/Fonts/WorldText.mat";
+            var shader = Shader.Find("RuneDefense/WorldText");
+            if (shader == null) throw new InvalidOperationException("Shader RuneDefense/WorldText is missing");
+            var material = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (material == null)
+            {
+                material = new Material(shader) { name = "WorldText" };
+                AssetDatabase.CreateAsset(material, path);
+            }
+
+            material.shader = shader;
+            material.enableInstancing = true;
+            EditorUtility.SetDirty(material);
+        }
+
+        private static Material EnsureMaterial(string name, Color color)
+        {
+            var path = $"{MaterialFolder}/{name}.mat";
+            var material = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (material == null)
+            {
+                material = new Material(Shader.Find("Universal Render Pipeline/Lit")) { name = name };
+                AssetDatabase.CreateAsset(material, path);
+            }
+
+            material.enableInstancing = true;
+            material.SetColor("_BaseColor", color);
+            material.SetFloat("_Smoothness", 0.15f);
+            EditorUtility.SetDirty(material);
+            return material;
         }
 
         private static void EnsureFolders()

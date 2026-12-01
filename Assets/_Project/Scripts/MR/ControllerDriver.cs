@@ -1,56 +1,162 @@
 using RuneDefense.Runtime;
 using RuneDefense.UI;
 using UnityEngine;
-using UnityEngine.XR;
 
 namespace RuneDefense.MR
 {
+    /// <summary>
+    /// Touch controller fallback with the same rules as hands: a ray from the controller, trigger acts as
+    /// a pinch (place the board, press keys, carry figurines and units), A confirms / starts the wave /
+    /// plays from the menu, B cancels a carry or toggles pause. Inactive while hands are tracked.
+    /// </summary>
     public sealed class ControllerDriver : MonoBehaviour
     {
         [SerializeField] private OVRCameraRig rig;
         [SerializeField] private SurfacePlacer surface;
         [SerializeField] private GameRuntime runtime;
-        private HandPlacer _placer;
-        private bool _trigger, _primary, _secondary, _stickHeld;
-        private int _selected;
+        [SerializeField] private HandPlacer placer;
+        [SerializeField] private float maxRayMeters = 2f;
+
         private LineRenderer _line;
+        private bool _carrying;
+        private float _hapticUntil;
+        private OVRInput.Controller _hapticController;
+
         private void Start()
         {
-            _placer = GetComponentInChildren<HandPlacer>();
+            if (Application.platform != RuntimePlatform.Android)
+            {
+                enabled = false;
+                return;
+            }
+
             _line = gameObject.AddComponent<LineRenderer>();
-            _line.sharedMaterial = MaterialLibrary.Create("ControllerRay", new Color(.3f,.8f,.9f));
-            _line.startWidth = .002f; _line.endWidth = .001f; _line.positionCount = 0;
+            _line.sharedMaterial = MaterialLibrary.Create("ControllerRay", new Color(0.3f, 0.8f, 0.9f), 0.8f);
+            _line.startWidth = 0.003f;
+            _line.endWidth = 0.0015f;
+            _line.positionCount = 0;
             _line.useWorldSpace = true;
             _line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            DiegeticButton.AnyPressed += HandleButtonPressed;
         }
+
+        private void OnDestroy() => DiegeticButton.AnyPressed -= HandleButtonPressed;
+
         private void Update()
         {
-            if (Application.platform != RuntimePlatform.Android || rig == null) return;
-            var device = InputDevices.GetDeviceAtXRNode(XRNode.RightHand);
-            bool tracked = device.isValid && (device.characteristics & InputDeviceCharacteristics.Controller) != 0;
-            tracked &= device.TryGetFeatureValue(CommonUsages.devicePosition, out Vector3 position);
-            tracked &= device.TryGetFeatureValue(CommonUsages.deviceRotation, out Quaternion rotation);
-            if (!tracked) { _line.positionCount = 0; if (_trigger) _placer.CancelHold(); _trigger = false; return; }
-            var ray = new Ray(rig.trackingSpace.TransformPoint(position), rig.trackingSpace.rotation * rotation * Vector3.forward);
-            device.TryGetFeatureValue(CommonUsages.triggerButton, out bool trigger);
-            device.TryGetFeatureValue(CommonUsages.primaryButton, out bool primary);
-            device.TryGetFeatureValue(CommonUsages.secondaryButton, out bool secondary);
-            device.TryGetFeatureValue(CommonUsages.primary2DAxis, out Vector2 stick);
-            bool down = trigger && !_trigger, up = !trigger && _trigger;
-            if (Mathf.Abs(stick.x) > .6f && !_stickHeld) _selected = (_selected + (stick.x > 0 ? 1 : 3)) % 4;
-            _stickHeld = Mathf.Abs(stick.x) > .6f;
-            if (primary && !_primary) runtime.BeginWaves();
-            if (secondary && !_secondary) runtime.TogglePause();
-            _trigger = trigger; _primary = primary; _secondary = secondary;
-            var plane = new Plane(Vector3.up, runtime.BoardTransform.position);
-            bool hit = plane.Raycast(ray, out float distance);
-            var point = hit ? ray.GetPoint(distance) : ray.GetPoint(1f);
-            _line.positionCount = 2; _line.SetPosition(0, ray.origin); _line.SetPosition(1, point);
-            if (!surface.IsPlaced) { surface.AimWithRay(ray); if (down) surface.Confirm(); return; }
-            if (down && DiegeticButton.TryPressRay(ray)) return;
-            if (down && runtime.CanInteract) _placer.BeginHold(runtime.Definitions[_selected]);
-            if (trigger && hit) _placer.DesktopPinchMove(point + Vector3.up * .03f);
-            if (up) { if (hit) _placer.DesktopPinchUp(point + Vector3.up * .03f); else _placer.CancelHold(); }
+            if (rig == null || runtime == null) return;
+            TickHaptics();
+
+            var active = OVRInput.GetActiveController();
+            var controller = (active & OVRInput.Controller.RTouch) != 0 ? OVRInput.Controller.RTouch
+                : (active & OVRInput.Controller.LTouch) != 0 ? OVRInput.Controller.LTouch
+                : OVRInput.Controller.None;
+            if (controller == OVRInput.Controller.None)
+            {
+                Hide();
+                return;
+            }
+
+            var trackingSpace = rig.trackingSpace;
+            var origin = trackingSpace.TransformPoint(OVRInput.GetLocalControllerPosition(controller));
+            var direction = trackingSpace.rotation * OVRInput.GetLocalControllerRotation(controller) * Vector3.forward;
+            var ray = new Ray(origin, direction);
+            var triggerDown = OVRInput.GetDown(OVRInput.Button.PrimaryIndexTrigger, controller);
+            var triggerUp = OVRInput.GetUp(OVRInput.Button.PrimaryIndexTrigger, controller);
+            var aDown = OVRInput.GetDown(OVRInput.Button.One, controller);
+            var bDown = OVRInput.GetDown(OVRInput.Button.Two, controller);
+            _hapticController = controller;
+
+            if (surface != null && surface.RequiresPlacement && !surface.IsPlaced)
+            {
+                surface.AimWithRay(ray);
+                DrawRay(ray, maxRayMeters);
+                if (triggerDown || aDown) surface.Confirm();
+                return;
+            }
+
+            var end = maxRayMeters;
+            var hovered = DiegeticButton.Raycast(ray);
+            if (hovered != null)
+            {
+                hovered.Hover();
+                end = Vector3.Distance(origin, hovered.transform.position);
+            }
+
+            var boardPlane = new Plane(runtime.BoardTransform.up,
+                runtime.BoardTransform.TransformPoint(HandPlacer.SurfaceLocalPoint));
+            var hitBoard = boardPlane.Raycast(ray, out var boardDistance) && boardDistance < maxRayMeters;
+            var point = hitBoard ? ray.GetPoint(boardDistance) : ray.GetPoint(maxRayMeters);
+            if (hovered == null && hitBoard) end = boardDistance;
+            DrawRay(ray, end);
+
+            if (triggerDown && hovered != null && !_carrying)
+            {
+                hovered.Press();
+                return;
+            }
+
+            switch (runtime.State)
+            {
+                case GameRuntime.Flow.Menu:
+                    if (aDown) runtime.Play();
+                    return;
+                case GameRuntime.Flow.Paused:
+                    if (bDown) runtime.TogglePause();
+                    return;
+                case GameRuntime.Flow.Playing:
+                    break;
+                default:
+                    return;
+            }
+
+            if (aDown) runtime.BeginWaves();
+            if (bDown)
+            {
+                if (placer.IsHolding) placer.CancelHold();
+                else runtime.TogglePause();
+                _carrying = false;
+                return;
+            }
+
+            if (triggerDown && !placer.IsHolding && placer.PointerGrab(ray)) _carrying = true;
+            if (_carrying && !placer.IsHolding) _carrying = false;
+            if (_carrying && hitBoard) placer.PointerMove(point);
+            if (_carrying && triggerUp)
+            {
+                _carrying = false;
+                if (hitBoard) placer.PointerUp(point);
+                else placer.CancelHold();
+            }
+        }
+
+        private void Hide()
+        {
+            if (_line != null) _line.positionCount = 0;
+            if (_carrying && placer != null) placer.CancelHold();
+            _carrying = false;
+            _hapticController = OVRInput.Controller.None;
+        }
+
+        private void DrawRay(Ray ray, float length)
+        {
+            _line.positionCount = 2;
+            _line.SetPosition(0, ray.origin);
+            _line.SetPosition(1, ray.GetPoint(length));
+        }
+
+        private void HandleButtonPressed(DiegeticButton button)
+        {
+            if (_hapticController == OVRInput.Controller.None) return;
+            OVRInput.SetControllerVibration(0.5f, 0.6f, _hapticController);
+            _hapticUntil = Time.unscaledTime + 0.06f;
+        }
+
+        private void TickHaptics()
+        {
+            if (_hapticUntil <= 0f || Time.unscaledTime < _hapticUntil) return;
+            _hapticUntil = 0f;
+            OVRInput.SetControllerVibration(0f, 0f, _hapticController);
         }
     }
 }

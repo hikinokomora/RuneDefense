@@ -6,115 +6,228 @@ using UnityEngine;
 
 namespace RuneDefense.UI
 {
+    /// <summary>
+    /// Board-mounted status, all in board space (player at local +Z): info plaque behind the board
+    /// (level, wave, status), mana and crystal plaque on the left, WAVE/PAUSE keys on the right,
+    /// names and prices under the shelf figurines, a notice line at the near edge. Text changes only
+    /// when the shown value changes; numbers come from cached strings.
+    /// </summary>
     public sealed class DiegeticHud : MonoBehaviour
     {
         [SerializeField] private GameRuntime runtime;
         [SerializeField] private BoardView boardView;
-        [SerializeField] private OVRHand[] hands = new OVRHand[2];
-        [SerializeField] private OVRSkeleton[] skeletons = new OVRSkeleton[2];
-        private readonly Transform[] _tips = new Transform[2];
-        private TextMesh _wave, _mana, _health, _hint;
-        private int _lastMana = -1, _lastHealth = -1, _lastWave = -1, _lastSeconds = -1;
-        private bool _built;
-        private string _lastHint;
-        private HandPlacer _placer;
-        private MaterialPropertyBlock _block;
-        private Renderer[] _stones;
+        [SerializeField] private HandPlacer placer;
+
+        private const float NoticeSeconds = 2.8f;
+        /// <summary>Board-local X of the side columns as seen by the player.</summary>
+        public const float RightX = -0.415f;
+        public const float LeftX = 0.415f;
+        private const float ShelfLabelY = -0.0195f;
+        private static readonly Color Lit = new Color(0.3f, 0.92f, 0.98f);
+        private static readonly Color Unlit = new Color(0.1f, 0.16f, 0.19f);
+        private static readonly Color Warning = new Color(1f, 0.55f, 0.45f);
         private static readonly int ColorId = Shader.PropertyToID("_BaseColor");
+        private static readonly int EmissionId = Shader.PropertyToID("_EmissionColor");
+
+        private readonly NumberText.Template _prepText = new NumberText.Template("Следующая волна через ", " с");
+        private readonly NumberText.Template _enemiesText = new NumberText.Template("Врагов на поле: ");
+        private NumberText.Template _waveText;
+
+        private TextMesh _level, _wave, _status, _mana, _crystal, _notice;
+        private TextMesh[] _prices;
+        private Renderer[] _stones;
+        private Transform _crystalBar;
+        private DiegeticButton _waveKey, _pauseKey;
+        private MaterialPropertyBlock _block;
+        private bool _built;
+        private int _shownMana = -1, _shownHp = -1, _shownWave = -1, _shownSeconds = -2, _shownEnemies = -1;
+        private int _shownState = -1;
+        private float _noticeUntil;
+
+        public DiegeticButton WaveKey => _waveKey;
+        public DiegeticButton PauseKey => _pauseKey;
+
+        private void Update()
+        {
+            if (!_built) Build();
+            if (!_built) return;
+            Refresh();
+            if (_noticeUntil > 0f && Time.unscaledTime > _noticeUntil)
+            {
+                _noticeUntil = 0f;
+                _notice.text = "";
+            }
+        }
 
         public void Build()
         {
-            if (_built || runtime == null || runtime.Context == null || boardView.BoardSizeMeters <= 0) return;
+            if (_built || runtime == null || runtime.Context == null) return;
             _built = true;
-            _placer = runtime.GetComponentInChildren<HandPlacer>();
             _block = new MaterialPropertyBlock();
-            WorldUi.Label(transform, "RUNE DEFENSE", new Vector3(0f, 0.022f, -0.35f), 0.015f);
-            WorldUi.Label(transform, runtime.Context.Level.displayNameRu, new Vector3(0f, 0.022f, -0.38f), 0.009f);
-            _wave = WorldUi.Label(transform, "", new Vector3(0f, 0.025f, -0.31f), 0.01f);
-            _mana = WorldUi.Label(transform, "", new Vector3(-0.16f, 0.025f, 0.33f), 0.009f);
-            _health = WorldUi.Label(transform, "", new Vector3(0.16f, 0.025f, 0.33f), 0.009f);
-            _hint = WorldUi.Label(transform, "", new Vector3(0f, 0.025f, 0.57f), 0.008f);
-            WorldUi.Button(transform, "Wave", "ВОЛНА", new Vector3(-0.12f, 0.015f, 0.51f), runtime.BeginWaves);
-            WorldUi.Button(transform, "Pause", "ПАУЗА", new Vector3(0f, 0.015f, 0.51f), runtime.TogglePause);
-            WorldUi.Button(transform, "Restart", "ЗАНОВО", new Vector3(0.12f, 0.015f, 0.51f), () => runtime.RestartLevel(runtime.LevelIndex));
-            int unlocked = Mathf.Min(runtime.Library.Count, SaveService.UnlockedLevels);
-            for (int i = 0; i < runtime.Library.Count; i++)
-            {
-                int index = i;
-                bool available = index < unlocked;
-                WorldUi.Button(transform, "Level" + i, available ? "УРОВЕНЬ " + (i + 1) : "ЗАКРЫТО", new Vector3((i - 1) * 0.115f, 0.015f, -0.44f),
-                    () => { if (available && (!runtime.HasStarted || runtime.IsPaused || runtime.IsGameOver)) runtime.RestartLevel(index); });
-            }
-            WorldUi.Button(transform, "Exit", "ВЫХОД", new Vector3(0.24f, 0.015f, 0.51f), () => Application.Quit());
-            var shelf = runtime.GetComponentsInChildren<ShelfItem>();
-            for (int i = 0; i < shelf.Length; i++)
-            {
-                var item = shelf[i];
-                WorldUi.Label(item.transform, item.Definition.displayNameRu, new Vector3(0f, 0.016f, 0.055f), 0.006f);
-                WorldUi.Label(item.transform, item.Definition.manaCost + " маны", new Vector3(0f, 0.016f, 0.075f), 0.006f);
-            }
+            var context = runtime.Context;
+            _waveText = new NumberText.Template("Волна ", " из " + NumberText.Get(context.Waves.WaveCount));
+
+            // Info plaque behind the far edge.
+            // ~0.95 m from the eyes: 12-16 mm caps keep the lines above ~0.7 degrees.
+            var info = WorldUi.Plaque(transform, "InfoPlaque", new Vector3(0f, 0.06f, -0.38f), new Vector2(0.5f, 0.14f), 68f);
+            _level = WorldUi.Label(info, context.Level.displayNameRu, new Vector3(0f, 0.001f, -0.046f), WorldUi.Medium,
+                TextAnchor.MiddleCenter, WorldUi.MutedText);
+            _wave = WorldUi.Label(info, "", new Vector3(0f, 0.001f, -0.01f), WorldUi.Title, TextAnchor.MiddleCenter, WorldUi.AccentText);
+            _status = WorldUi.Label(info, "", new Vector3(0f, 0.001f, 0.036f), WorldUi.Large);
+
+            // The player faces local -Z, so the player's left is local +X and the right is local -X.
+            // Mana and crystal plaque on the player's left.
+            var side = WorldUi.Plaque(transform, "StatusPlaque", new Vector3(LeftX, 0.03f, 0.13f), new Vector2(0.16f, 0.2f), 40f);
+            WorldUi.Label(side, "МАНА", new Vector3(0f, 0.001f, -0.08f), WorldUi.Small, TextAnchor.MiddleCenter, WorldUi.MutedText);
+            _mana = WorldUi.Label(side, "", new Vector3(0f, 0.001f, -0.058f), WorldUi.Large, TextAnchor.MiddleCenter, Lit);
+            BuildStones(side);
+            WorldUi.Label(side, "КРИСТАЛЛ", new Vector3(0f, 0.001f, 0.025f), WorldUi.Small, TextAnchor.MiddleCenter, WorldUi.MutedText);
+            _crystal = WorldUi.Label(side, "", new Vector3(0f, 0.001f, 0.048f), WorldUi.Large);
+            BuildCrystalBar(side);
+
+            // Keys on the player's right, within reach of the right hand.
+            _waveKey = WorldUi.Button(transform, "Wave", "ВОЛНА", new Vector3(RightX, 0.006f, 0.04f), runtime.BeginWaves, 0.12f, 0.06f, WorldUi.Large);
+            _pauseKey = WorldUi.Button(transform, "Pause", "ПАУЗА", new Vector3(RightX, 0.006f, 0.13f), runtime.TogglePause, 0.12f, 0.06f, WorldUi.Large);
+
+            BuildShelfLabels();
+
+            _notice = WorldUi.Label(transform, "", new Vector3(0f, 0.004f, 0.535f), WorldUi.Medium, TextAnchor.MiddleCenter, Warning);
+            runtime.Notice += ShowNotice;
+            runtime.FlowChanged += _ => Refresh();
+        }
+
+        private void OnDestroy()
+        {
+            if (runtime != null) runtime.Notice -= ShowNotice;
+        }
+
+        private void BuildStones(Transform parent)
+        {
             _stones = new Renderer[10];
-            var stoneMaterial = MaterialLibrary.Create("Mana", new Color(.2f,.8f,.85f), .25f);
-            for (int i = 0; i < 10; i++)
+            var material = WorldUi.Shared("ManaStone", Unlit, 0.2f);
+            for (var i = 0; i < _stones.Length; i++)
             {
                 var stone = GameObject.CreatePrimitive(PrimitiveType.Cube);
                 ObjectUtility.Destroy(stone.GetComponent<Collider>());
-                stone.transform.SetParent(transform, false);
-                stone.transform.localPosition = new Vector3((i-4.5f)*.016f,.012f,.33f);
-                stone.transform.localScale = Vector3.one * .009f;
-                stone.transform.localRotation = Quaternion.Euler(0,45,0);
+                stone.transform.SetParent(parent, false);
+                var row = i / 5;
+                stone.transform.localPosition = new Vector3((i % 5 - 2) * 0.024f, 0.004f, -0.03f + row * 0.024f);
+                stone.transform.localRotation = Quaternion.Euler(0f, 45f, 0f);
+                stone.transform.localScale = new Vector3(0.012f, 0.008f, 0.012f);
                 _stones[i] = stone.GetComponent<Renderer>();
-                _stones[i].sharedMaterial = stoneMaterial;
+                _stones[i].sharedMaterial = material;
                 _stones[i].shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             }
         }
 
-        private void Update() { if (!_built) Build(); Refresh(); FeedHands(); }
+        private void BuildCrystalBar(Transform parent)
+        {
+            var back = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            ObjectUtility.Destroy(back.GetComponent<Collider>());
+            back.transform.SetParent(parent, false);
+            back.transform.localPosition = new Vector3(0f, 0.001f, 0.072f);
+            back.transform.localScale = new Vector3(0.12f, 0.003f, 0.01f);
+            back.GetComponent<Renderer>().sharedMaterial = WorldUi.Shared("BarBack", Unlit);
+
+            var fill = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            ObjectUtility.Destroy(fill.GetComponent<Collider>());
+            var pivot = new GameObject("CrystalBar").transform;
+            pivot.SetParent(parent, false);
+            pivot.localPosition = new Vector3(-0.06f, 0.003f, 0.072f);
+            fill.transform.SetParent(pivot, false);
+            fill.transform.localPosition = new Vector3(0.5f, 0f, 0f);
+            fill.transform.localScale = Vector3.one;
+            fill.GetComponent<Renderer>().sharedMaterial = WorldUi.Shared("BarFill", new Color(0.35f, 0.75f, 1f), 0.6f);
+            pivot.localScale = new Vector3(0.12f, 0.003f, 0.01f);
+            _crystalBar = pivot;
+        }
+
+        private void BuildShelfLabels()
+        {
+            var shelf = placer != null ? placer.ShelfItems : runtime.GetComponentsInChildren<ShelfItem>();
+            _prices = new TextMesh[shelf.Length];
+            for (var i = 0; i < shelf.Length; i++)
+            {
+                var item = shelf[i];
+                if (item == null || item.Definition == null) continue;
+                var local = transform.InverseTransformPoint(item.transform.position);
+                WorldUi.Label(transform, item.Definition.displayNameRu, new Vector3(local.x, ShelfLabelY, local.z + 0.052f), WorldUi.Small);
+                _prices[i] = WorldUi.Label(transform, NumberText.Get(item.Definition.manaCost) + " маны",
+                    new Vector3(local.x, ShelfLabelY, local.z + 0.072f), WorldUi.Small, TextAnchor.MiddleCenter, WorldUi.AccentText);
+            }
+        }
+
+        private void ShowNotice(string message)
+        {
+            if (!_built) return;
+            _notice.text = message;
+            _noticeUntil = Time.unscaledTime + NoticeSeconds;
+        }
+
         public void Refresh()
         {
             if (!_built || runtime.Context == null) return;
-            var c = runtime.Context;
-            int mana = c.Economy.Mana;
-            if (mana != _lastMana)
+            var context = runtime.Context;
+
+            var mana = context.Economy.Mana;
+            if (mana != _shownMana)
             {
-                _lastMana = mana; _mana.text = "МАНА " + mana;
-                for (int i = 0; i < _stones.Length; i++)
+                _shownMana = mana;
+                _mana.text = NumberText.Get(mana);
+                for (var i = 0; i < _stones.Length; i++)
                 {
-                    _block.SetColor(ColorId, mana >= (i+1)*10 ? new Color(.25f,.9f,.95f) : new Color(.1f,.17f,.2f));
+                    var on = mana >= (i + 1) * 10;
+                    _block.SetColor(ColorId, on ? Lit : Unlit);
+                    _block.SetColor(EmissionId, on ? Lit * 0.6f : Color.black);
                     _stones[i].SetPropertyBlock(_block);
                 }
-            }
-            int hp = c.Crystal != null ? c.Crystal.Hp : 0;
-            if (hp != _lastHealth) { _lastHealth = hp; _health.text = "КРИСТАЛЛ " + hp; }
-            int wave = c.Waves.CurrentWaveIndex;
-            int seconds = c.Waves.State == WaveController.WaveState.Preparation ? Mathf.CeilToInt(c.Waves.PrepTimeLeft) : -1;
-            if (wave != _lastWave || seconds != _lastSeconds)
-            {
-                _lastWave = wave; _lastSeconds = seconds;
-                _wave.text = seconds >= 0 ? $"ВОЛНА {wave+1}/8  |  {seconds} с" : $"ВОЛНА {wave+1}/8";
-            }
-            string hint = runtime.IsGameOver ? "Выберите действие над кристаллом"
-                : runtime.IsPaused ? "ПАУЗА — нажмите ещё раз, чтобы продолжить"
-                : _placer != null && _placer.IsHolding ? "Отпустите над клеткой. Такой же защитник = улучшение"
-                : !runtime.HasStarted ? "Возьмите фигурку щипком. Подготовьтесь и нажмите ВОЛНА"
-                : "Руны над доской: треугольник / круг / молния / квадрат";
-            if (hint != _lastHint) { _lastHint = hint; _hint.text = hint; }
-        }
 
-        private void FeedHands()
-        {
-            for (int i = 0; i < hands.Length; i++)
+                var shelf = placer != null ? placer.ShelfItems : null;
+                if (shelf != null)
+                    for (var i = 0; i < _prices.Length && i < shelf.Length; i++)
+                        if (_prices[i] != null && shelf[i] != null)
+                            _prices[i].color = mana >= shelf[i].Definition.manaCost ? WorldUi.AccentText : WorldUi.MutedText;
+            }
+
+            var crystal = context.Crystal;
+            var hp = crystal != null ? crystal.Hp : 0;
+            if (hp != _shownHp)
             {
-                if (hands[i] == null || !hands[i].IsTracked || skeletons[i] == null || !skeletons[i].IsDataValid) continue;
-                if (_tips[i] == null)
-                {
-                    var bones = skeletons[i].Bones;
-                    for (int b = 0; b < bones.Count; b++)
-                        if (bones[b].Id == OVRSkeleton.BoneId.Hand_IndexTip) _tips[i] = bones[b].Transform;
-                }
-                if (_tips[i] == null) continue;
-                for (int b = 0; b < DiegeticButton.Active.Count; b++)
-                    DiegeticButton.Active[b].CheckFingertip(_tips[i].position);
+                _shownHp = hp;
+                var max = crystal != null ? crystal.MaxHp : 1;
+                _crystal.text = NumberText.Get(hp) + " / " + NumberText.Get(max);
+                _crystal.color = hp * 3 < max ? Warning : WorldUi.TextColor;
+                var fraction = Mathf.Clamp01(hp / (float)max);
+                _crystalBar.localScale = new Vector3(0.12f * Mathf.Max(0.001f, fraction), 0.003f, 0.01f);
+            }
+
+            var waves = context.Waves;
+            var wave = waves.CurrentWaveIndex + 1;
+            if (wave != _shownWave)
+            {
+                _shownWave = wave;
+                _wave.text = _waveText.Get(wave);
+            }
+
+            var state = (int)runtime.State;
+            var seconds = !runtime.HasStarted ? -1
+                : waves.State == WaveController.WaveState.Preparation ? Mathf.CeilToInt(waves.PrepTimeLeft) : -2;
+            var enemies = context.Registry.ActiveCount;
+            if (seconds != _shownSeconds || state != _shownState || (seconds == -2 && enemies != _shownEnemies))
+            {
+                _shownSeconds = seconds;
+                _shownState = state;
+                _shownEnemies = enemies;
+                _status.text = runtime.State == GameRuntime.Flow.Menu ? "Меню"
+                    : runtime.State == GameRuntime.Flow.Paused ? "Пауза"
+                    : runtime.State == GameRuntime.Flow.Result ? (runtime.Won ? "Победа" : "Поражение")
+                    : seconds == -1 ? "Расставьте защитников и нажмите ВОЛНА"
+                    : seconds >= 0 ? _prepText.Get(seconds)
+                    : _enemiesText.Get(enemies);
+                var playing = runtime.State == GameRuntime.Flow.Playing || runtime.State == GameRuntime.Flow.Paused;
+                _waveKey.Interactable = runtime.State == GameRuntime.Flow.Playing && waves.State == WaveController.WaveState.Preparation;
+                _pauseKey.Interactable = playing;
+                _pauseKey.SetText(runtime.State == GameRuntime.Flow.Paused ? "ДАЛЬШЕ" : "ПАУЗА");
             }
         }
     }

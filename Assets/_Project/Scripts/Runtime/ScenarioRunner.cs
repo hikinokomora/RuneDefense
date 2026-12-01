@@ -106,6 +106,9 @@ namespace RuneDefense.Runtime
 
             yield return null;
             yield return null;
+            Capture(camera, "menu");
+            runtime.Play();
+            yield return null;
             Capture(camera, "start");
             Log($"level={runtime.LevelIndex} '{runtime.Context.Level.name}' mana={runtime.Context.Economy.Mana} " +
                 $"board={runtime.BoardTransform.position} scale={runtime.BoardTransform.lossyScale.x:0.00}");
@@ -151,6 +154,9 @@ namespace RuneDefense.Runtime
                 }
             }
 
+            Time.timeScale = 1f;
+            yield return null;
+            EyeCapture.Capture(runtime.BoardTransform, $"{OutputFolder}/{RunName}_eye_end.png");
             var outcome = runtime.Won ? "VICTORY" : runtime.IsGameOver ? "DEFEAT" : "TIMEOUT";
             var ctx = runtime.Context;
             Finish(outcome, $"level={runtime.LevelIndex} duration={gameTime:0}s wave={ctx.Waves.CurrentWaveIndex + 1}/{ctx.Waves.WaveCount} " +

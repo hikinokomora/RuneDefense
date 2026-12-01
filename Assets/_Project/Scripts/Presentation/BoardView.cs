@@ -28,6 +28,8 @@ namespace RuneDefense.Presentation
 
         private readonly List<Renderer> _cellRenderers = new List<Renderer>(64);
         private readonly List<Vector2Int> _highlighted = new List<Vector2Int>(64);
+        private readonly List<Vector2Int> _guide = new List<Vector2Int>(64);
+        [SerializeField] private Color guideColor = new Color(0.85f, 0.78f, 0.45f, 1f);
         private readonly Dictionary<Vector2Int, int> _cellIndex = new Dictionary<Vector2Int, int>(64);
 
         private Material _cellMaterial;
@@ -161,15 +163,43 @@ namespace RuneDefense.Presentation
             }
         }
 
-        /// <summary>Restores the original cell colors.</summary>
+        /// <summary>Restores the original cell colors (or the guide tint).</summary>
         public void ClearPreview()
         {
             for (var i = 0; i < _highlighted.Count; i++)
             {
                 if (!_cellIndex.TryGetValue(_highlighted[i], out var index)) continue;
-                _cellRenderers[index].SetPropertyBlock(null);
+                ApplyRest(_highlighted[i], _cellRenderers[index]);
             }
             _highlighted.Clear();
+        }
+
+        /// <summary>Soft tint on cells the tutorial points at; null clears it.</summary>
+        public void SetGuide(IReadOnlyList<Vector2Int> cells)
+        {
+            var previous = new List<Vector2Int>(_guide);
+            _guide.Clear();
+            if (cells != null) for (var i = 0; i < cells.Count; i++) _guide.Add(cells[i]);
+            for (var i = 0; i < previous.Count; i++)
+                if (_cellIndex.TryGetValue(previous[i], out var index)) ApplyRest(previous[i], _cellRenderers[index]);
+            for (var i = 0; i < _guide.Count; i++)
+                if (_cellIndex.TryGetValue(_guide[i], out var index) && !_highlighted.Contains(_guide[i]))
+                    ApplyRest(_guide[i], _cellRenderers[index]);
+        }
+
+        private void ApplyRest(Vector2Int cell, Renderer renderer)
+        {
+            if (!_guide.Contains(cell))
+            {
+                renderer.SetPropertyBlock(null);
+                return;
+            }
+
+            if (_previewBlock == null) _previewBlock = new MaterialPropertyBlock();
+            _previewBlock.Clear();
+            _previewBlock.SetColor(BaseColorId, guideColor);
+            _previewBlock.SetColor(EmissionColorId, guideColor * 0.25f);
+            renderer.SetPropertyBlock(_previewBlock);
         }
 
         private void ClearOldVisuals()
@@ -179,6 +209,7 @@ namespace RuneDefense.Presentation
             _cellRenderers.Clear();
             _cellIndex.Clear();
             _highlighted.Clear();
+            _guide.Clear();
         }
 
         private static GameObject CreateCube(string name, Transform parent, Vector3 localPosition,

@@ -17,7 +17,11 @@ namespace RuneDefense.Runtime
             Summon,
             WaveStart,
             Victory,
-            Defeat
+            Defeat,
+            Place,
+            Denied,
+            Click,
+            RuneFail
         }
 
         [SerializeField, Range(0f, 1f)] private float volume = 0.6f;
@@ -32,7 +36,7 @@ namespace RuneDefense.Runtime
             _source.playOnAwake = false;
             _source.spatialBlend = 0f;
 
-            _clips = new AudioClip[8];
+            _clips = new AudioClip[System.Enum.GetValues(typeof(Sfx)).Length];
             _clips[(int)Sfx.Shot] = BuildTone("shot", 0.08f, 880f, 520f, 0.35f, true);
             _clips[(int)Sfx.Hit] = BuildNoise("hit", 0.06f, 0.25f);
             _clips[(int)Sfx.EnemyDeath] = BuildTone("death", 0.22f, 420f, 110f, 0.5f, false);
@@ -41,7 +45,17 @@ namespace RuneDefense.Runtime
             _clips[(int)Sfx.WaveStart] = BuildArpeggio("wave", new[] { 220f, 330f }, 0.1f);
             _clips[(int)Sfx.Victory] = BuildArpeggio("victory", new[] { 523f, 659f, 784f, 1046f }, 0.12f);
             _clips[(int)Sfx.Defeat] = BuildTone("defeat", 0.8f, 220f, 70f, 0.6f, false);
+            _clips[(int)Sfx.Place] = BuildTone("place", 0.09f, 330f, 520f, 0.35f, false);
+            _clips[(int)Sfx.Denied] = BuildTone("denied", 0.16f, 180f, 140f, 0.3f, true);
+            _clips[(int)Sfx.Click] = BuildTone("click", 0.035f, 1400f, 900f, 0.25f, false);
+            _clips[(int)Sfx.RuneFail] = BuildArpeggio("rune_fail", new[] { 392f, 311f }, 0.09f);
+
+            UI.DiegeticButton.AnyPressed += HandleButton;
         }
+
+        private void OnDestroy() => UI.DiegeticButton.AnyPressed -= HandleButton;
+
+        private void HandleButton(UI.DiegeticButton button) => Play(Sfx.Click);
 
         public void Play(Sfx sfx)
         {

@@ -24,6 +24,8 @@ namespace RuneDefense.Editor
         private const string LevelPath = "Assets/_Project/Data/Levels/Level1.asset";
         private const string DataFolderRoot = "Assets/_Project/Data";
         private const string CrystalPath = "Assets/_Project/Prefabs/Board/Crystal.prefab";
+        private const string ShelfMaterialPath = "Assets/_Project/Art/Materials/Shelf_Wood.mat";
+        private const string PedestalMaterialPath = "Assets/_Project/Art/Materials/Pedestal_Stone.mat";
 
         [MenuItem("Rune Defense/Scenes/Build Bootstrap scene")]
         public static void BuildBootstrap()
@@ -140,7 +142,6 @@ namespace RuneDefense.Editor
             placementGhost.transform.SetParent(placerGo.transform, false);
             SetRef(placer, "ghost", placementGhost.transform);
             app.AddComponent<RuntimeResources>();
-            var controller = summonController(app, rig, placer, runtime);
 
             var summon = new GameObject("HandInteraction");
             summon.transform.SetParent(app.transform, false);
@@ -163,32 +164,40 @@ namespace RuneDefense.Editor
             var bridge = summon.AddComponent<RuneSummonBridge>();
             SetRef(bridge, "gesture", runeGesture);
             SetRef(bridge, "placer", handPlacer);
+            SetRef(bridge, "runtime", runtime);
+
+            var poke = summon.AddComponent<PokeInput>();
+            SetRef(poke, "placer", handPlacer);
+
+            var controller = app.AddComponent<ControllerDriver>();
+            SetRef(controller, "rig", rig);
+            SetRef(controller, "surface", placer);
+            SetRef(controller, "runtime", runtime);
+            SetRef(controller, "placer", handPlacer);
 
             AddHandVisual(leftHand, handPlacer, runeGesture);
             AddHandVisual(rightHand, handPlacer, runeGesture);
 
-            // --- Diegetic HUD ------------------------------------------------------
+            // --- Diegetic UI -------------------------------------------------------
             var hudGo = new GameObject("Hud");
             hudGo.transform.SetParent(board.transform, false);
             var hud = hudGo.AddComponent<DiegeticHud>();
             SetRef(hud, "runtime", runtime);
             SetRef(hud, "boardView", boardView);
-            SetHandRefs(hud, "hands", leftHand.hand, rightHand.hand);
-            SetHandRefs(hud, "skeletons", leftHand.skeleton, rightHand.skeleton);
+            SetRef(hud, "placer", handPlacer);
 
-            var resultGo = new GameObject("ResultPanel");
-            resultGo.transform.SetParent(board.transform, false);
-            var resultPanel = resultGo.AddComponent<ResultPanel>();
-            SetRef(resultPanel, "runtime", runtime);
-            SetRef(resultPanel, "boardView", boardView);
-            SetHandRefs(resultPanel, "hands", leftHand.hand, rightHand.hand);
-            SetHandRefs(resultPanel, "skeletons", leftHand.skeleton, rightHand.skeleton);
+            var menuGo = new GameObject("Menu");
+            menuGo.transform.SetParent(board.transform, false);
+            var menu = menuGo.AddComponent<MenuPanel>();
+            SetRef(menu, "runtime", runtime);
 
             var hintsGo = new GameObject("OnboardingHints");
             hintsGo.transform.SetParent(board.transform, false);
             var hints = hintsGo.AddComponent<OnboardingHints>();
+            SetRef(hints, "runtime", runtime);
             SetRef(hints, "placer", handPlacer);
-            SetRefArray(hints, "shelfItems", shelfItems);
+            SetRef(hints, "boardView", boardView);
+            SetRef(hints, "hud", hud);
 
             var desktopGo = new GameObject("DesktopHandDriver");
             desktopGo.transform.SetParent(app.transform, false);
@@ -211,13 +220,6 @@ namespace RuneDefense.Editor
             ContentValidator.ValidateScene(ScenePath, errors);
             ContentValidator.Report(errors);
             if (Application.isBatchMode) EditorApplication.Exit(0);
-        }
-
-        private static ControllerDriver summonController(GameObject app, OVRCameraRig rig, SurfacePlacer surface, GameRuntime runtime)
-        {
-            var driver = app.AddComponent<ControllerDriver>();
-            SetRef(driver, "rig", rig); SetRef(driver, "surface", surface); SetRef(driver, "runtime", runtime);
-            return driver;
         }
 
         private static UnitDefinition[] LoadUnits()
@@ -276,27 +278,44 @@ namespace RuneDefense.Editor
             var shelf = new GameObject("Shelf");
             shelf.transform.SetParent(board, false);
 
-            var half = 0.20f;
+            var half = 0.225f;
             var z = 0.40f;
             var items = new List<Object>(units.Length);
+            var ordered = new List<UnitDefinition>(units);
+            ordered.Sort((a, b) => a.manaCost.CompareTo(b.manaCost));
 
-            for (var i = 0; i < units.Length; i++)
+            // Plank the pedestals stand on; its bottom lies on the table like the board slab.
+            var plank = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            plank.name = "ShelfPlank";
+            UnityEngine.Object.DestroyImmediate(plank.GetComponent<Collider>());
+            plank.transform.SetParent(shelf.transform, false);
+            plank.transform.localPosition = new Vector3(0f, -0.025f, 0.43f);
+            plank.transform.localScale = new Vector3(0.6f, 0.01f, 0.17f);
+            var plankRenderer = plank.GetComponent<Renderer>();
+            plankRenderer.sharedMaterial = AssetDatabase.LoadAssetAtPath<Material>(ShelfMaterialPath);
+            plankRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+
+            for (var i = 0; i < ordered.Count; i++)
             {
-                var unit = units[i];
+                var unit = ordered[i];
                 if (unit == null) continue;
 
-                var x = Mathf.Lerp(-half, half, units.Length == 1 ? 0.5f : i / (float)(units.Length - 1));
+                // Cheapest on the player's left (board-local +X).
+                var x = Mathf.Lerp(half, -half, ordered.Count == 1 ? 0.5f : i / (float)(ordered.Count - 1));
 
                 var pedestal = GameObject.CreatePrimitive(PrimitiveType.Cube);
                 pedestal.name = $"Pedestal_{unit.name}";
                 UnityEngine.Object.DestroyImmediate(pedestal.GetComponent<Collider>());
                 pedestal.transform.SetParent(shelf.transform, false);
-                pedestal.transform.localPosition = new Vector3(x, -0.024f, z);
-                pedestal.transform.localScale = new Vector3(0.06f, 0.012f, 0.06f);
+                pedestal.transform.localPosition = new Vector3(x, -0.016f, z);
+                pedestal.transform.localScale = new Vector3(0.06f, 0.008f, 0.06f);
+                var pedestalRenderer = pedestal.GetComponent<Renderer>();
+                pedestalRenderer.sharedMaterial = AssetDatabase.LoadAssetAtPath<Material>(PedestalMaterialPath);
+                pedestalRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
 
                 var itemGo = new GameObject($"Shelf_{unit.name}");
                 itemGo.transform.SetParent(shelf.transform, false);
-                itemGo.transform.localPosition = new Vector3(x, -0.017f, z);
+                itemGo.transform.localPosition = new Vector3(x, -0.012f, z);
 
                 var item = itemGo.AddComponent<ShelfItem>();
                 item.Configure(unit, RuneNameFor(unit));

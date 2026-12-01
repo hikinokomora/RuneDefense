@@ -24,6 +24,7 @@ namespace RuneDefense.Gameplay.Combat
         private int level;
         private float cooldown;
         private bool active;
+        private bool carried;
 
         /// <summary>Merge level, 1..3.</summary>
         public int Level => level;
@@ -56,6 +57,8 @@ namespace RuneDefense.Gameplay.Combat
             level = 1;
             cooldown = 0f;
             active = true;
+            carried = false;
+            transform.localScale = Vector3.one;
 
             gameObject.SetActive(true);
         }
@@ -63,7 +66,7 @@ namespace RuneDefense.Gameplay.Combat
         /// <summary>Runs cooldown, target selection and the attack or aura tick for this frame.</summary>
         public void Tick(float deltaTime)
         {
-            if (!active || definition == null) return;
+            if (!active || carried || definition == null) return;
 
             float dt = deltaTime > 0f ? deltaTime : 0f;
 
@@ -81,41 +84,30 @@ namespace RuneDefense.Gameplay.Combat
             }
         }
 
-        /// <summary>
-        /// Merges another unit of the same definition into this one: level +1, the other unit is released.
-        /// </summary>
-        /// <summary>Raises the unit level by one (merge result); returns false at max level.</summary>
-        public bool TryUpgrade()
-        {
-            if (!active || definition == null) return false;
-            if (level >= UnitStats.MaxLevel) return false;
+        /// <summary>True while a hand or pointer carries the unit; it does not attack meanwhile.</summary>
+        public bool IsCarried => carried;
 
-            level++;
-            var scale = 1f + 0.08f * (level - 1);
+        /// <summary>Adds merge levels (result of merging), capped at the maximum level.</summary>
+        public void AddLevels(int amount)
+        {
+            if (!active || definition == null || amount <= 0) return;
+            level = Mathf.Min(UnitStats.MaxLevel, level + amount);
+            var scale = 1f + 0.12f * (level - 1);
             transform.localScale = new Vector3(scale, scale, scale);
-            return true;
         }
 
-        public bool TryMerge(Unit other)
+        public void SetCarried(bool value)
         {
-            if (!active || other == null || other == this || !other.active) return false;
-            if (definition == null || other.definition != definition) return false;
-            if (level >= UnitStats.MaxLevel) return false;
+            carried = value;
+            if (!value) cooldown = 0f;
+        }
 
-            level++;
-
-            if (grid != null) grid.Release(other.cell);
-            other.active = false;
-
-            UnitEventRouter r = router;
-            if (r != null && r.OnReleased != null)
-            {
-                r.OnReleased(other);
-                return true;
-            }
-
-            other.gameObject.SetActive(false);
-            return true;
+        /// <summary>Snaps the unit onto a cell; the grid occupancy is handled by the caller.</summary>
+        public void Relocate(Vector2Int newCell)
+        {
+            cell = newCell;
+            worldPosition = grid != null ? grid.CellToWorld(newCell) : transform.position;
+            transform.position = worldPosition;
         }
 
         /// <summary>Clears runtime references and values; called before the object returns to its pool.</summary>
@@ -129,6 +121,7 @@ namespace RuneDefense.Gameplay.Combat
             level = 1;
             cooldown = 0f;
             active = false;
+            carried = false;
         }
 
         private void TickSingleTarget(float dt)

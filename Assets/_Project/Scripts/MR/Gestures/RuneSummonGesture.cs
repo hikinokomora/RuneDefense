@@ -13,7 +13,7 @@ namespace RuneDefense.MR.Gestures
         [SerializeField] private HandPlacer placer;
         [SerializeField] private RuneDefense.Runtime.GameRuntime runtime;
         private LineRenderer _line;
-        private bool _waitRelease;
+        private bool _wasPinching;
         [Header("Tracking")]
         [SerializeField] private OVRHand hand;
         [SerializeField] private OVRSkeleton skeleton;
@@ -65,15 +65,19 @@ namespace RuneDefense.MR.Gestures
         private void Update()
         {
             if (hand == null || runtime == null) return;
+            var pinching = hand.IsTracked && hand.GetFingerIsPinching(OVRHand.HandFinger.Index);
+            var down = pinching && !_wasPinching;
+            _wasPinching = pinching;
+
+            // Exclusive modes: no stroke while placing the board, in menus, carrying, or untracked.
             if (!runtime.CanInteract || !hand.IsTracked || (placer != null && placer.IsHolding))
             {
-                IsDrawing = false; _points.Clear(); _line.positionCount = 0; return;
+                if (IsDrawing) CancelStroke();
+                return;
             }
 
-            var pinching = hand.IsTracked && hand.GetFingerIsPinching(OVRHand.HandFinger.Index);
-
-            if (!pinching) _waitRelease = false;
-            if (pinching && !IsDrawing && !_waitRelease) BeginStroke();
+            // Only a fresh pinch starts a stroke: a pinch held from another action never turns into a rune.
+            if (down && !IsDrawing) BeginStroke();
             else if (pinching && IsDrawing) AddPoint();
             else if (!pinching && IsDrawing) EndStroke();
         }
@@ -145,12 +149,19 @@ namespace RuneDefense.MR.Gestures
             return new Vector2(Vector3.Dot(onPlane, right), Vector3.Dot(onPlane, up));
         }
 
+        private void CancelStroke()
+        {
+            IsDrawing = false;
+            _points.Clear();
+            _line.positionCount = 0;
+        }
+
         private void EndStroke()
         {
             IsDrawing = false;
-            _waitRelease = true;
             _line.positionCount = 0;
 
+            // Too short to be a rune: a plain pinch, not a failed attempt.
             if (_points.Count < 6 || _strokeLength < minStrokeLength)
             {
                 _points.Clear();

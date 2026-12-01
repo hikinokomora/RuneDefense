@@ -22,6 +22,10 @@ namespace RuneDefense.Runtime
         [SerializeField] private SurfacePlacer surface;
         private bool _dragging;
 
+        /// <summary>Scripted tests feed their own virtual devices so a person using the PC cannot interfere.</summary>
+        public static Mouse MouseOverride { get; set; }
+        public static Keyboard KeyboardOverride { get; set; }
+
         private void Awake()
         {
             if (Application.platform == RuntimePlatform.Android)
@@ -37,8 +41,8 @@ namespace RuneDefense.Runtime
         private void Update()
         {
             if (runtime == null || targetCamera == null || boardView == null) return;
-            var mouse = Mouse.current;
-            var keys = Keyboard.current;
+            var mouse = MouseOverride ?? Mouse.current;
+            var keys = KeyboardOverride ?? Keyboard.current;
             var ray = mouse != null ? targetCamera.ScreenPointToRay(mouse.position.ReadValue()) : default;
 
             if (surface != null && surface.RequiresPlacement && !surface.IsPlaced)
@@ -63,17 +67,27 @@ namespace RuneDefense.Runtime
             }
 
             if (mouse == null) return;
-            if (mouse.leftButton.wasPressedThisFrame && DiegeticButton.TryPressRay(ray)) return;
+            var hovered = DiegeticButton.Raycast(ray);
+            if (hovered != null) hovered.Hover();
+            if (mouse.leftButton.wasPressedThisFrame && hovered != null) { hovered.Press(); return; }
             // Same plane HandPlacer projects the fingertip onto, so the drop cell is under the cursor.
             var plane = new Plane(boardView.transform.up, boardView.transform.TransformPoint(HandPlacer.SurfaceLocalPoint));
             bool hit = plane.Raycast(ray, out float distance);
             Vector3 point = hit ? ray.GetPoint(distance) : Vector3.zero;
-            if (mouse.leftButton.wasPressedThisFrame && placer.DesktopGrab(ray)) _dragging = true;
-            if (_dragging && hit) placer.DesktopPinchMove(point);
+            if (mouse.leftButton.wasPressedThisFrame && placer.PointerGrab(ray)) _dragging = true;
+            if (_dragging && !placer.IsHolding) _dragging = false;
+            if (_dragging && hit) placer.PointerMove(point);
             if (mouse.leftButton.wasReleasedThisFrame && _dragging)
             {
                 _dragging = false;
-                if (hit) placer.DesktopPinchUp(point); else placer.CancelHold();
+                if (hit) placer.PointerUp(point); else placer.CancelHold();
+            }
+
+            // Keys 1-4 put a figurine "in hand"; it follows the cursor until the next click.
+            if (!_dragging && placer.IsHolding && placer.Owner < 0)
+            {
+                if (hit) placer.PointerMove(point);
+                if (mouse.leftButton.wasPressedThisFrame) { if (hit) placer.PointerUp(point); else placer.CancelHold(); }
             }
         }
     }

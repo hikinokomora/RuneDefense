@@ -20,4 +20,14 @@
 | 1 | N05 правки Project Setup Tool в генераторе | done | `SceneBuilder`: passthrough в OVRManager, прозрачный фон камер рига | — |
 | 1 | Нет `AudioListener` в сцене (APK без звука) | done | `SceneBuilder` добавляет listener на CenterEye и превью-камеру; предупреждение исчезло | — |
 | 1 | Валидатор контента перед сборкой (I16, часть) | partial | `ContentValidator` + вызов в `BuildScript` | искусственная поломка — Фаза 4 |
+| 2 | I01 перенос закреплён за рукой, потеря трекинга = отмена без списания | partial | `HandPlacer`: `_owner`, `TipOf()==null → CancelHold`; desktop-сценарий: отмена не списывает ману | проверка руками на Quest |
+| 2 | I02 взаимоисключающие режимы, руна только по свежему щипку | partial | `RuneSummonGesture`: старт по фронту, блок при переносе/меню; отклик успех/провал (`RuneSummonBridge`) | распознавание — на Quest |
+| 2 | I03 агрегация касаний кнопок | done (код) | `DiegeticButton`: один отклик на касание, повтор после выхода всех пальцев, дебаунс 0.4 с; `PokeInput` не жмёт рукой с фигуркой | касание пальцем — на Quest |
+| 2 | I04 контроллеры | partial | `ControllerDriver` на `OVRInput`: луч, курок = щипок, A/B, вибрация | полный проход на Quest (человек) |
+| 2 | I05 меню, пауза, уровни, результат | done | `desktop_input.log` 25/25 PASS; `eye_menu.png`, `eye_levels.png`, `eye_pause.png`, `L1_mixed_eye_end.png` | — |
+| 2 | I06 кампания: выбор только открытых, завершение после 3-й карты | done (код) | `level cards follow saved unlocks`; `MenuPanel.HandleFinished`: «Кампания пройдена» | победа на 3-й карте — Фаза 3 |
+| 2 | I07 обучение 5 шагов, пропуск, повтор | done | `desktop_input.log`: шаги 1→5 и «Дальше»; `eye_tutorial.png` | — |
+| 2 | I08 атомарная постановка, блок после GameOver, подсветка слияния | done | `EvaluateDrop` до списания; `CanInteract` только в `Playing`; сценарий: drop on road returns | — |
+| 2 | I09 настоящее слияние | done | сценарий: `shelf drop on same unit merges (level 2)`, `lifted unit moves to a free cell`; ADR-016 | — |
+| 2 | Текст сквозь геометрию, шрифт без кириллицы на Android | done | шейдер `RuneDefense/WorldText`, `Resources/Fonts/UiFont.ttf` (Inter, OFL); `eye_menu.png` без просвечивания | — |
 | 1 | APK из текущего HEAD | partial | `docs/BUILD.md`: `efb37b9`, 57 727 560 Б, `result=Succeeded errors=0` | запуск на Quest по чеклисту `docs/BUILD.md` (человек) |
