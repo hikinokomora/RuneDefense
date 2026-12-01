@@ -14,6 +14,35 @@ namespace RuneDefense.MR
 
         public UnitDefinition Definition => definition;
         public string RuneName => runeName;
+        public bool Locked { get; private set; }
+
+        private Renderer[] _renderers;
+        private MaterialPropertyBlock _block;
+
+        private void Start()
+        {
+            if (definition == null) return;
+            var badge = GetComponentInChildren<UnitBadge>();
+            if (badge != null) badge.SetRole(definition.role);
+            if (Locked) SetLocked(true);
+        }
+
+        /// <summary>Locked figurines (opened on a later map) turn to grey stone and cannot be taken.</summary>
+        public void SetLocked(bool locked)
+        {
+            Locked = locked;
+            _renderers = GetComponentsInChildren<Renderer>(true);
+            if (_block == null) _block = new MaterialPropertyBlock();
+            _block.Clear();
+            if (locked)
+            {
+                _block.SetColor(Shader.PropertyToID("_BaseColor"), new Color(0.38f, 0.37f, 0.36f));
+                _block.SetColor(Shader.PropertyToID("_EmissionColor"), Color.black);
+            }
+
+            for (var i = 0; i < _renderers.Length; i++)
+                if (_renderers[i] != null) _renderers[i].SetPropertyBlock(locked ? _block : null);
+        }
 
         public void Configure(UnitDefinition unitDefinition, string rune)
         {

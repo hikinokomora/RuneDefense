@@ -54,6 +54,8 @@ namespace RuneDefense.Runtime
             OnboardingHints.TestMode = true;
 
             SurfacePlacer.ForgetPose();
+            // Highest open campaign map: spells, fusion and the dragon are tested only where they are unlocked.
+            SaveService.SelectedLevel = Mathf.Clamp(SaveService.UnlockedLevels, 1, 3) - 1;
             SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
             yield return null;
             yield return null;
@@ -184,7 +186,8 @@ namespace RuneDefense.Runtime
             ShelfItem shelfFire = null;
             foreach (var item in FindObjectsByType<ShelfItem>())
                 if (item.Definition != null && item.Definition.name == "FireTotem") shelfFire = item;
-            if (fusion != null && shelfFire != null)
+            if (!runtime.FusionOpen) _log.AppendLine("SKIP fusion (locked on this map)");
+            else if (fusion != null && shelfFire != null)
             {
                 var hybrid = fusion.Find(archer, shelfFire.Definition);
                 runtime.Context.Economy.Add(shelfFire.Definition.manaCost);
@@ -220,6 +223,16 @@ namespace RuneDefense.Runtime
             }
 
             Check($"route arrows run before the first wave (up to {mostArrows})", mostArrows > 0);
+            var preview = FindAnyObjectByType<WavePreview>();
+            Check($"wave preview over portals ({(preview != null ? preview.VisiblePlaques : 0)}: '{(preview != null ? preview.TextOf(0).Replace('\n', ',') : "")}')",
+                preview != null && preview.VisiblePlaques > 0);
+            if (runtime.HasFork)
+            {
+                var hud = FindAnyObjectByType<DiegeticHud>();
+                var before = runtime.ForkActive;
+                yield return ClickButton("Fork");
+                Check("fork lever switches the road", runtime.ForkActive != before && hud.ForkKey != null);
+            }
             Capture("after_moves");
             EyeCapture.Capture(runtime.BoardTransform, ScenarioRunner.OutputFolder + "/eye_shelf.png", null, new Vector3(0f, -0.02f, 0.4f));
             EyeCapture.Capture(runtime.BoardTransform, ScenarioRunner.OutputFolder + "/eye_play.png");
@@ -257,7 +270,8 @@ namespace RuneDefense.Runtime
 
             // Spells: ice by key 8, lightning by key 9, meteor dragged from the stand orb.
             var caster = FindAnyObjectByType<SpellCaster>();
-            if (caster != null && caster.Spells.Length == 3)
+            if (runtime.OpenSpells < 3) _log.AppendLine("SKIP spells (not all open on this map)");
+            else if (caster != null && caster.Spells.Length == 3)
             {
                 runtime.Context.Economy.Add(300);
                 var casts = caster.CastCount;
@@ -282,8 +296,8 @@ namespace RuneDefense.Runtime
                         yield return Key(UnityEngine.InputSystem.Key.Digit9);
                         yield return MoveMouse(foe.transform.position, 1);
                         yield return Click();
-                        Check($"lightning hits the enemy (hp {hp:0} -> {(foe.IsAlive ? foe.Hp : 0f):0})", caster.CastCount == casts + 2 &&
-                            (!foe.IsAlive || foe.Hp < hp));
+                        Check($"lightning strikes enemies ({caster.LastChainHits} hit; aimed one hp {hp:0} -> {(foe.IsAlive ? foe.Hp : 0f):0})",
+                            caster.CastCount == casts + 2 && caster.LastChainHits > 0);
                         EyeCapture.Capture(runtime.BoardTransform, ScenarioRunner.OutputFolder + "/eye_spell_lightning.png");
                     }
 
@@ -310,7 +324,8 @@ namespace RuneDefense.Runtime
 
             // Dragon raid: arrives, can be slapped, dives and sets the road on fire, pays mana when shot down.
             var dragon = runtime.Dragon;
-            if (dragon != null)
+            if (!runtime.Context.Level.dragonRaids) _log.AppendLine("SKIP dragon (no raids on this map)");
+            else if (dragon != null)
             {
                 dragon.LaunchNow();
                 yield return new WaitForSecondsRealtime(3.2f);

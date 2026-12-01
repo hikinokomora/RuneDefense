@@ -49,6 +49,37 @@ namespace RuneDefense.Runtime
             get => PlayerPrefs.GetInt(EndlessBestKey, 0);
         }
 
+        private const string TalentsKey = "rd_talents";
+        private const string DifficultyKey = "rd_difficulty";
+
+        /// <summary>Stars for a crystal health left after a victory: 1 for any win, 2 from 40, 3 from 80.</summary>
+        public static int StarsFor(int crystalHp) => crystalHp <= 0 ? 0 : crystalHp >= 80 ? 3 : crystalHp >= 40 ? 2 : 1;
+
+        public static int Stars(int levelIndex) => StarsFor(BestHp(levelIndex));
+
+        public static int TotalStars(int campaignCount)
+        {
+            var total = 0;
+            for (var i = 0; i < campaignCount; i++) total += Stars(i);
+            return total;
+        }
+
+        /// <summary>Bit mask of bought talents (index = TalentBook order).</summary>
+        public static int Talents
+        {
+            get => PlayerPrefs.GetInt(TalentsKey, 0);
+            set { PlayerPrefs.SetInt(TalentsKey, value); PlayerPrefs.Save(); }
+        }
+
+        public static bool HasTalent(int index) => (Talents & (1 << index)) != 0;
+
+        /// <summary>0 easy, 1 normal, 2 heroic.</summary>
+        public static int Difficulty
+        {
+            get => Mathf.Clamp(PlayerPrefs.GetInt(DifficultyKey, 1), 0, 2);
+            set { PlayerPrefs.SetInt(DifficultyKey, Mathf.Clamp(value, 0, 2)); PlayerPrefs.Save(); }
+        }
+
         /// <summary>Best crystal health left after a victory on the level; 0 when never won.</summary>
         public static int BestHp(int levelIndex)
         {
@@ -85,6 +116,7 @@ namespace RuneDefense.Runtime
             PlayerPrefs.DeleteKey(TutorialKey);
             PlayerPrefs.DeleteKey(CampaignKey);
             PlayerPrefs.DeleteKey(EndlessBestKey);
+            PlayerPrefs.DeleteKey(TalentsKey);
             PlayerPrefs.SetInt(VersionKey, CurrentVersion);
             PlayerPrefs.Save();
         }

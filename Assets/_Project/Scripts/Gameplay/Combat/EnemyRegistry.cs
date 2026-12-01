@@ -46,7 +46,7 @@ namespace RuneDefense.Gameplay.Combat
         /// <summary>
         /// Progress-first targeting: the enemy with the largest route distance inside the radius.
         /// </summary>
-        public Enemy FindBestTarget(Vector3 center, float radiusMeters)
+        public Enemy FindBestTarget(Vector3 center, float radiusMeters, bool includeFlying = true)
         {
             float sqrRadius = radiusMeters * radiusMeters;
             Enemy best = null;
@@ -56,7 +56,11 @@ namespace RuneDefense.Gameplay.Combat
             {
                 Enemy enemy = active[i];
                 if (enemy == null || !enemy.IsAlive) continue;
-                if ((enemy.transform.position - center).sqrMagnitude > sqrRadius) continue;
+                if (!includeFlying && enemy.IsFlying) continue;
+                // Horizontal distance: flyers above the road are as far as their shadow.
+                Vector3 d = enemy.transform.position - center;
+                d.y = 0f;
+                if (d.sqrMagnitude > sqrRadius) continue;
                 float remaining = enemy.RouteLength - enemy.RouteDistance;
                 if (remaining >= bestRemaining) continue;
 

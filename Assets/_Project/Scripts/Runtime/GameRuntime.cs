@@ -42,6 +42,8 @@ namespace RuneDefense.Runtime
         [SerializeField] private UnitDefinition[] units = new UnitDefinition[4];
         [Tooltip("Hybrid recipes: a defender dropped on a different one of a listed pair fuses with it.")]
         [SerializeField] private FusionBook fusion;
+        [Tooltip("Rune talents bought with stars between maps.")]
+        [SerializeField] private TalentBook talents;
 
         [Header("MR placement gate")]
         [SerializeField] private RuneDefense.MR.SurfacePlacer placer;
@@ -94,7 +96,7 @@ namespace RuneDefense.Runtime
                 {
                     var list = new List<UnitDefinition>(units.Length);
                     for (var i = 0; i < units.Length; i++)
-                        if (units[i] != null && units[i].onShelf) list.Add(units[i]);
+                        if (units[i] != null && units[i].onShelf && IsUnitUnlocked(units[i])) list.Add(units[i]);
                     _shelf = list.ToArray();
                 }
 
@@ -178,12 +180,14 @@ namespace RuneDefense.Runtime
 
             Context = new GameContext();
             Context.Initialize(level, Grid, _enemyRoot, _unitRoot);
+            _shelf = null;
             PrewarmUnits();
 
             var crystal = crystalPrefab != null
                 ? Instantiate(crystalPrefab, ResolveCrystalPosition(), boardView != null ? boardView.transform.rotation : Quaternion.identity, transform)
                 : null;
             Context.SetCrystal(crystal);
+            ApplyProgression(crystal);
             if (crystal != null) crystal.Destroyed += HandleDefeat;
 
             Context.UnitEvents.OnReleased = RemoveUnit;
@@ -197,6 +201,79 @@ namespace RuneDefense.Runtime
             var skip = s_skipMenu;
             s_skipMenu = false;
             SetFlow(skip ? Flow.Playing : Flow.Menu);
+        }
+
+        // Difficulty and bought talents shape every session (ADR-024).
+        private void ApplyProgression(Crystal crystal)
+        {
+            UnitStats.ClearBonuses();
+            SpellDiscount = 0;
+            DragonBonus = 0f;
+            var difficulty = VerificationMode ? 1 : SaveService.Difficulty;
+            var manaDelta = difficulty == 0 ? 20 : difficulty == 2 ? -10 : 0;
+            var crystalHealth = level.crystalHealth;
+            Context.Waves.HealthMultiplier = difficulty == 0 ? 0.8f : difficulty == 2 ? 1.3f : 1f;
+
+            if (talents != null && !VerificationMode)
+            {
+                for (var i = 0; i < talents.talents.Count; i++)
+                {
+                    if (!SaveService.HasTalent(i)) continue;
+                    var talent = talents.talents[i];
+                    switch (talent.kind)
+                    {
+                        case TalentKind.RangedRange: UnitStats.RoleRangeBonus[(int)UnitRole.Ranged] += talent.value; break;
+                        case TalentKind.MeleeDamage: UnitStats.RoleDamageBonus[(int)UnitRole.Melee] += talent.value; break;
+                        case TalentKind.StartMana: manaDelta += Mathf.RoundToInt(talent.value); break;
+                        case TalentKind.CrystalHealth: crystalHealth += Mathf.RoundToInt(talent.value); break;
+                        case TalentKind.SpellDiscount: SpellDiscount += Mathf.RoundToInt(talent.value); break;
+                        case TalentKind.DragonSlayer: DragonBonus += talent.value; break;
+                    }
+                }
+            }
+
+            if (manaDelta > 0) Context.Economy.Add(manaDelta);
+            else if (manaDelta < 0) Context.Economy.TrySpend(-manaDelta);
+            if (crystal != null && crystalHealth != level.crystalHealth) crystal.Initialize(crystalHealth);
+        }
+
+        /// <summary>Talent: mana taken off every spell cost.</summary>
+        public int SpellDiscount { get; private set; }
+
+        /// <summary>Talent: dragon slap damage and reward multiplier bonus (0.5 = +50 %).</summary>
+        public float DragonBonus { get; private set; }
+
+        public TalentBook Talents => talents;
+
+        /// <summary>Defender may be summoned on this map (gradual unlock by campaign map).</summary>
+        public bool IsUnitUnlocked(UnitDefinition definition)
+        {
+            if (definition == null) return false;
+            if (!definition.onShelf) return true;
+            var list = level != null ? level.units : null;
+            if (list == null || list.Length == 0) return true;
+            for (var i = 0; i < list.Length; i++) if (list[i] == definition) return true;
+            return false;
+        }
+
+        /// <summary>Spells of the stand open on this map (in stand order).</summary>
+        public int OpenSpells => level != null ? level.spells : 3;
+
+        public bool FusionOpen => level == null || level.fusion;
+
+        /// <summary>The map has a fork lever (one portal can be sent along a second road).</summary>
+        public bool HasFork => level != null && level.HasFork && Context != null && Context.Routes.HasFork(level.forkPortal);
+
+        public bool ForkActive => HasFork && Context.Routes.IsForked(level.forkPortal);
+
+        /// <summary>Lever: new enemies of the fork portal take the other road.</summary>
+        public void ToggleFork()
+        {
+            if (!HasFork || State != Flow.Playing) return;
+            Context.Routes.SetFork(level.forkPortal, !ForkActive);
+            _audio?.Play(AudioDirector.Sfx.Place);
+            _combatFx?.PlayRing(Grid.CellToWorld(level.portalCells[level.forkPortal]), Grid.CellSize * 0.8f, new Color(0.75f, 0.45f, 1f));
+            Debug.Log($"[GameRuntime] fork {(ForkActive ? "on" : "off")}");
         }
 
         private void SetFlow(Flow flow)
@@ -299,12 +376,19 @@ namespace RuneDefense.Runtime
             reason = null;
             if (!CanInteract || definition == null || Grid == null) return DropKind.None;
             if (!Grid.TryGetCell(cell, out var data)) return DropKind.None;
+            if (carried == null && !IsUnitUnlocked(definition)) { reason = "Этот защитник откроется на следующих заставах"; return DropKind.None; }
 
             if (data.occupant is Unit target)
             {
                 if (target == carried) return DropKind.None;
                 if (target.Definition != definition)
                 {
+                    if (!FusionOpen && fusion != null && fusion.Find(target.Definition, definition) != null)
+                    {
+                        reason = "Скрещивание откроется на третьей заставе";
+                        return DropKind.None;
+                    }
+
                     if (fusion == null || fusion.Find(target.Definition, definition) == null)
                     {
                         reason = "Эти защитники не скрещиваются";
@@ -658,10 +742,14 @@ namespace RuneDefense.Runtime
             var paths = GetComponent<PathPreview>();
             if (paths == null) paths = gameObject.AddComponent<PathPreview>();
             paths.Initialize(this);
+            var preview = GetComponent<WavePreview>();
+            if (preview == null) preview = gameObject.AddComponent<WavePreview>();
+            preview.Initialize(this);
 
             Dragon = GetComponent<DragonEvent>();
             if (Dragon == null) Dragon = gameObject.AddComponent<DragonEvent>();
-            Dragon.Initialize(this, dragonSettings, dragonPrefab);
+            Dragon.Initialize(this, level.dragonRaids ? dragonSettings : null, dragonPrefab);
+            Dragon.SetBonus(DragonBonus);
             var caster = GetComponent<SpellCaster>();
             if (caster != null) caster.ExtraTarget = Dragon.TryHit;
 
@@ -702,7 +790,11 @@ namespace RuneDefense.Runtime
                 _combatFx.PlayRing(unit.transform.position, Grid.CellSize * 0.45f, new Color(1f, 0.8f, 0.4f));
                 ShowRange(unit);
                 var badge = unit.GetComponent<UnitBadge>();
-                if (badge != null) badge.SetLevel(1);
+                if (badge != null)
+                {
+                    badge.SetLevel(1);
+                    badge.SetRole(unit.Definition.role);
+                }
             };
             UnitMerged += unit =>
             {
@@ -721,7 +813,11 @@ namespace RuneDefense.Runtime
                 _combatFx.Flash(unit.transform.position, Grid.CellSize * 2.2f, tint * 0.9f, 0.7f, false);
                 ShowRange(unit);
                 var badge = unit.GetComponent<UnitBadge>();
-                if (badge != null) badge.SetLevel(unit.Level);
+                if (badge != null)
+                {
+                    badge.SetLevel(unit.Level);
+                    badge.SetRole(unit.Definition.role);
+                }
             };
             Slapped += (position, killed) => _combatFx.PlayRing(position, Grid.CellSize * 0.35f, Color.white);
             Notice += _ => _audio.Play(AudioDirector.Sfx.Denied);
@@ -760,6 +856,13 @@ namespace RuneDefense.Runtime
         private void HandleWaveCompleted(int waveIndex)
         {
             Debug.Log($"[GameRuntime] wave {waveIndex + 1} completed, mana {Context.Economy.Mana}");
+            if (_combatFx != null && Context.Crystal != null && !IsGameOver)
+            {
+                var at = Context.Crystal.transform.position;
+                _combatFx.Sweep(at, Grid.CellSize * 4.2f, new Color(1f, 0.82f, 0.45f));
+                _combatFx.Flash(at, Grid.CellSize * 3f, new Color(1f, 0.8f, 0.4f), 0.9f, false);
+                _audio?.Play(AudioDirector.Sfx.Summon);
+            }
         }
 
         private void HandleVictory()

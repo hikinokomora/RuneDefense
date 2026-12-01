@@ -40,27 +40,39 @@ MonoBehaviour:
     startDelaySeconds: 1.5
     healthMultiplier: 1
   - enemy: {fileID: 11400000, guid: ea8d7afb6c35d584d8bcbe728e4dca02, type: 2}
-    count: 2
+    count: 1
     intervalSeconds: 2
     portalIndex: 0
     startDelaySeconds: 4
     healthMultiplier: 1
   - enemy: {fileID: 11400000, guid: ea8d7afb6c35d584d8bcbe728e4dca02, type: 2}
-    count: 2
+    count: 1
     intervalSeconds: 2
     portalIndex: 1
     startDelaySeconds: 4.5
     healthMultiplier: 1
   - enemy: {fileID: 11400000, guid: ea8d7afb6c35d584d8bcbe728e4dca02, type: 2}
-    count: 2
+    count: 1
     intervalSeconds: 2
     portalIndex: 2
     startDelaySeconds: 5
     healthMultiplier: 1
   - enemy: {fileID: 11400000, guid: ea8d7afb6c35d584d8bcbe728e4dca02, type: 2}
-    count: 2
+    count: 1
     intervalSeconds: 2
     portalIndex: 3
+    startDelaySeconds: 5.5
+    healthMultiplier: 1
+  - enemy: {fileID: 11400000, guid: c4ddd8922feec294c842958e05664371, type: 2}
+    count: 1
+    intervalSeconds: 2.6
+    portalIndex: 0
+    startDelaySeconds: 5
+    healthMultiplier: 1
+  - enemy: {fileID: 11400000, guid: c4ddd8922feec294c842958e05664371, type: 2}
+    count: 1
+    intervalSeconds: 2.6
+    portalIndex: 1
     startDelaySeconds: 5.5
     healthMultiplier: 1
   - enemy: {fileID: 11400000, guid: 33d9ab3c44aaec34399177f2fd47a31f, type: 2}

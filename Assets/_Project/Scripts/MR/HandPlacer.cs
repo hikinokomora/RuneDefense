@@ -83,6 +83,7 @@ namespace RuneDefense.MR
         private Renderer _rangeRingRenderer;
         private Renderer _rangeFill;
         private MaterialPropertyBlock _block;
+        private Renderer _carryShadow;
         private Transform _spellGhost;
         private Renderer _spellGhostRenderer;
 
@@ -98,9 +99,14 @@ namespace RuneDefense.MR
                 ghost.name = "Preview_" + definition.name;
                 var unit = ghost.GetComponent<Unit>();
                 if (unit != null) unit.enabled = false;
+                var badge = ghost.GetComponent<UnitBadge>();
+                if (badge != null) badge.SetRole(definition.role);
                 ghost.SetActive(false);
                 _ghosts[definition] = ghost;
             }
+
+            for (var i = 0; i < shelfItems.Length; i++)
+                if (shelfItems[i] != null) shelfItems[i].SetLocked(!runtime.IsUnitUnlocked(shelfItems[i].Definition));
 
             _block = new MaterialPropertyBlock();
             var ring = new GameObject("RangePreview");
@@ -112,6 +118,8 @@ namespace RuneDefense.MR
             _rangeRing = ring.transform;
             _rangeFill = GlowFx.Create(_rangeRing, "RangeFill", Vector3.zero, 1f, Color.black);
             ring.SetActive(false);
+            _carryShadow = ShadowFx.Create(transform, "CarryShadow", Vector3.zero, Vector2.one, new Vector2(0.2f, 0.2f), 0.5f);
+            _carryShadow.gameObject.SetActive(false);
         }
 
         /// <summary>Fingertip of a tracked hand, or null.</summary>
@@ -207,6 +215,12 @@ namespace RuneDefense.MR
         public void BeginHold(UnitDefinition definition, int owner = -1)
         {
             if (definition == null || IsHolding || IsHoldingSpell || runtime == null || !runtime.CanInteract) return;
+            if (!runtime.IsUnitUnlocked(definition))
+            {
+                runtime.Notify(definition.displayNameRu + " откроется на следующих заставах");
+                return;
+            }
+
             if (!runtime.CanAfford(definition))
             {
                 runtime.Notify("Не хватает маны: " + definition.displayNameRu + " — " + definition.manaCost);
@@ -318,6 +332,19 @@ namespace RuneDefense.MR
             visual.SetPositionAndRotation(_bob, rotation);
             _lastPosition = _bob;
             _lastRotation = rotation;
+
+            // Contact shadow straight below the figurine: sharper and darker the closer it hangs to the board.
+            if (_carryShadow != null)
+            {
+                var below = boardRoot.InverseTransformPoint(_bob);
+                var height = Mathf.Max(0f, below.y - SurfaceLocalPoint.y) * boardRoot.lossyScale.y;
+                below.y = SurfaceLocalPoint.y + .0005f;
+                if (!_carryShadow.gameObject.activeSelf) _carryShadow.gameObject.SetActive(true);
+                _carryShadow.transform.SetPositionAndRotation(boardRoot.TransformPoint(below), boardRoot.rotation);
+                var size = (.05f + height * 0.5f) * boardRoot.lossyScale.x / Mathf.Max(1e-4f, transform.lossyScale.x);
+                _carryShadow.transform.localScale = new Vector3(size, 1f, size);
+                ShadowFx.Set(_carryShadow, new Vector2(.15f, .15f), Mathf.Lerp(.55f, .15f, Mathf.Clamp01(height / .25f)));
+            }
         }
 
         private void ShowRange(Vector3 center, float radius, bool valid) =>
@@ -434,6 +461,7 @@ namespace RuneDefense.MR
             _ghost = null;
             if (boardView != null) boardView.ClearPreview();
             HideRange();
+            if (_carryShadow != null) _carryShadow.gameObject.SetActive(false);
         }
 
         /// <summary>Picks the shelf figurine or placed unit closest to a pointer ray (mouse, controller).</summary>

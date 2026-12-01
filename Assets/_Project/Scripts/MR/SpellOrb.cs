@@ -25,7 +25,7 @@ namespace RuneDefense.MR
         private Renderer _ringRenderer;
         private TextMesh _label;
         private MaterialPropertyBlock _block;
-        private int _shownCooldown = -1;
+        private int _shownCooldown = -2;
 
         public SpellDefinition Spell => spell;
 
@@ -68,14 +68,15 @@ namespace RuneDefense.MR
             _ring = ring.transform;
 
             _label = WorldUi.Label(transform, spell.displayNameRu + "\n" + spell.manaCost, new Vector3(0f, 0.009f, 0.03f), WorldUi.Small,
-                TextAnchor.UpperCenter, WorldUi.TextColor);
+                TextAnchor.UpperCenter, WorldUi.KeyText);
         }
 
         private void Update()
         {
             if (_gem == null || caster == null || runtime == null) return;
+            var open = caster.IsOpen(spell);
             var cooldown = caster.CooldownLeft(spell);
-            var affordable = runtime.CanAfford(spell.manaCost);
+            var affordable = open && runtime.CanAfford(caster.Cost(spell));
             var ready = cooldown <= 0f && affordable;
             var t = Time.time;
 
@@ -97,10 +98,12 @@ namespace RuneDefense.MR
             _block.SetColor(EmissionId, ringColor * 1.4f);
             _ringRenderer.SetPropertyBlock(_block);
 
-            var seconds = Mathf.CeilToInt(cooldown);
+            var seconds = open ? Mathf.CeilToInt(cooldown) : -1;
             if (seconds == _shownCooldown) return;
             _shownCooldown = seconds;
-            _label.text = seconds > 0 ? spell.displayNameRu + "\n" + NumberText.Get(seconds) + " с" : spell.displayNameRu + "\n" + spell.manaCost;
+            _label.text = !open ? spell.displayNameRu + "\nпозже"
+                : seconds > 0 ? spell.displayNameRu + "\n" + NumberText.Get(seconds) + " с"
+                : spell.displayNameRu + "\n" + NumberText.Get(caster.Cost(spell));
         }
     }
 }

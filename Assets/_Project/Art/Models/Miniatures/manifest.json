@@ -174,5 +174,27 @@
     "rig": false,
     "license": "Project-owned original geometry",
     "status": "Pending Unity validation"
+  },
+  {
+    "name": "Bat",
+    "triangles": 184,
+    "vertices": 120,
+    "height_m": 0.03,
+    "materials": 1,
+    "source": "Original procedural Blender authoring",
+    "rig": false,
+    "license": "Project-owned original geometry",
+    "status": "Pending Unity validation"
+  },
+  {
+    "name": "ShieldBearer",
+    "triangles": 520,
+    "vertices": 296,
+    "height_m": 0.07,
+    "materials": 1,
+    "source": "Original procedural Blender authoring",
+    "rig": false,
+    "license": "Project-owned original geometry",
+    "status": "Pending Unity validation"
   }
 ]

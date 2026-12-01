@@ -65,6 +65,7 @@ namespace RuneDefense.Editor
             SetRef(runtime, "crystalSpawn", crystalSpawn.transform);
             SetRefArray(runtime, "units", LoadUnits());
             SetRef(runtime, "fusion", AssetDatabase.LoadAssetAtPath<FusionBook>($"{DataFolderRoot}/FusionBook.asset"));
+            SetRef(runtime, "talents", AssetDatabase.LoadAssetAtPath<TalentBook>($"{DataFolderRoot}/TalentBook.asset"));
 
             var library = app.AddComponent<LevelLibrary>();
             SetRefArray(library, "levels", new Object[]

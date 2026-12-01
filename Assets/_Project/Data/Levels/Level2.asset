@@ -67,3 +67,23 @@ MonoBehaviour:
     accent: {r: 1, g: 0.4, b: 0.08, a: 1}
     weather: {r: 0.36, g: 0.34, b: 0.33, a: 1}
   endless: {fileID: 0}
+  units:
+  - {fileID: 11400000, guid: 5c54704d9fad4db4e9ec7f86b7ecaebc, type: 2}
+  - {fileID: 11400000, guid: c7351ffbecda75b48b1c3b45ff524255, type: 2}
+  - {fileID: 11400000, guid: 04a9d738f3945f54180419d12075cf11, type: 2}
+  - {fileID: 11400000, guid: 1f7bafe096d3deb469259c9c37a9d2c3, type: 2}
+  - {fileID: 11400000, guid: dfddc558ccf7a374c84a5237d5821cd8, type: 2}
+  - {fileID: 11400000, guid: e3957846b7562ac46bea30bfa27d9e33, type: 2}
+  spells: 2
+  fusion: 0
+  dragonRaids: 1
+  forkPortal: 1
+  forkRoute:
+    waypoints:
+    - {x: 6, y: 0}
+    - {x: 5, y: 0}
+    - {x: 5, y: 2}
+    - {x: 4, y: 2}
+    - {x: 1, y: 2}
+    - {x: 1, y: 3}
+    - {x: 3, y: 3}

@@ -14,6 +14,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::RuneDefense.Gameplay.Data.EnemyDefinition
   displayNameRu: "\u0413\u043E\u0431\u043B\u0438\u043D"
   chunkColor: {r: 0.45, g: 0.62, b: 0.25, a: 1}
+  flying: 0
+  projectileBlock: 0
   prefab: {fileID: 5542580642997674311, guid: 74e5b88770f91b2409ef3efa803cf710, type: 3}
   maxHealth: 50
   speedCellsPerSecond: 0.7

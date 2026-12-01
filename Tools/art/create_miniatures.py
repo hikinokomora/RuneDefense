@@ -312,6 +312,37 @@ def mage():
     ico('Fire_orb',(.31,-.13,1.12),(.075,.075,.075),10,sub=2)
     ico('Spell_glow',(-.28,-.12,.50),(.05,.05,.05),10)
 
+def bat():
+    # Flying enemy: body hangs at the origin height; wings spread to the sides, head toward -Y.
+    ico('Body',(0,0,.50),(.13,.15,.14),15)
+    ico('Head',(0,-.15,.58),(.10,.09,.09),15)
+    for s in (-1,1):
+        rod('Ear',(s*.05,-.15,.64),(s*.08,-.13,.76),.035,15,r2=0,n=4)
+        ico('Eye',(s*.04,-.23,.60),(.025,.015,.02),11)
+        rod('Fang',(s*.02,-.22,.52),(s*.02,-.23,.47),.012,2,r2=0,n=4)
+        rod('Wing_arm',(s*.10,0,.55),(s*.55,.02,.62),.025,15)
+        verts=[(s*.10,0,.55),(s*.55,.02,.62),(s*.62,.14,.45),(s*.42,.18,.40),(s*.25,.15,.44),(s*.12,.10,.48)]
+        faces=[(0,i,i+1) for i in range(1,len(verts)-1)]
+        faces+=[tuple(reversed(f)) for f in faces]
+        mesh=bpy.data.meshes.new('Wing'); mesh.from_pydata(verts,[],faces); mesh.update()
+        o=bpy.data.objects.new('Wing',mesh); bpy.context.collection.objects.link(o); finish(o,'Wing',12)
+        rod('Foot',(s*.04,.06,.40),(s*.05,.08,.32),.02,0,r2=.01,n=4)
+
+def shieldbearer():
+    base(1); boots(.12)
+    rings('Mail',[(.27,.21,.16,0,0),(.52,.18,.14,0,0),(.64,.23,.17,0,0)],14)
+    ico('Head',(0,-.01,.77),(.16,.15,.16),7)
+    rings('Great_helm',[(.70,.18,.17,0,0),(.86,.18,.17,0,0),(.98,.12,.11,0,0)],14,n=8)
+    box('Visor',(0,-.17,.80),(.20,.03,.04),0,bevel=0)
+    for s in (-1,1): rod('Arm',(s*.18,0,.56),(s*.20,-.18,.48),.08,14)
+    # Tower shield in front: wooden boards with an iron rim and a painted rune.
+    box('Tower_shield',(0,-.30,.52),(.50,.06,.78),5,bevel=.08)
+    box('Shield_rim',(0,-.335,.52),(.54,.02,.82),14,bevel=0)
+    box('Shield_face',(0,-.345,.52),(.44,.012,.72),11,bevel=0)
+    ico('Shield_rune',(0,-.355,.56),(.07,.015,.10),3)
+    rod('Mace',(.24,-.10,.40),(.30,.02,.86),.03,5)
+    ico('Mace_head',(.30,.02,.88),(.08,.08,.08),14)
+
 def dragon():
     # Body lies along Y, head toward -Y (the models' front); wings are a separate model (DragonWing).
     ico('Body',(0,0,.36),(.22,.42,.2),11)
@@ -351,7 +382,8 @@ def dragon_wing():
 BUILDERS=[('Archer',archer,.067),('FrostSpirit',frost,.073),('FireTotem',fire,.075),('StoneGolem',golem,.078),
           ('Goblin',goblin,.052),('Orc',orc,.067),('Wraith',wraith,.069),('Troll',troll,.095),('Crystal',crystal,.095),('Portal',portal,.10),
           ('Spearman',spearman,.072),('Crossbowman',crossbowman,.068),('Catapult',catapult,.066),('Mage',mage,.08),
-          ('Dragon',dragon,.05),('DragonWing',dragon_wing,.12,'span')]
+          ('Dragon',dragon,.05),('DragonWing',dragon_wing,.12,'span'),
+          ('Bat',bat,.03),('ShieldBearer',shieldbearer,.07)]
 models=[]; report=[]
 for entry in BUILDERS:
     name,builder,height=entry[:3]; mode=entry[3] if len(entry)>3 else 'height'

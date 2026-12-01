@@ -39,6 +39,44 @@ namespace RuneDefense.Runtime
             SetLevel(1);
         }
 
+        private Renderer _roleRing;
+        private static MaterialPropertyBlock s_block;
+
+        /// <summary>Base ring in the role's colour: ranged green, melee red, siege amber, magic violet, control ice.</summary>
+        public static Color RoleColor(Gameplay.Data.UnitRole role)
+        {
+            switch (role)
+            {
+                case Gameplay.Data.UnitRole.Melee: return new Color(0.9f, 0.3f, 0.22f);
+                case Gameplay.Data.UnitRole.Siege: return new Color(1f, 0.62f, 0.18f);
+                case Gameplay.Data.UnitRole.Magic: return new Color(0.72f, 0.42f, 1f);
+                case Gameplay.Data.UnitRole.Control: return new Color(0.4f, 0.85f, 1f);
+                default: return new Color(0.45f, 0.85f, 0.35f);
+            }
+        }
+
+        public void SetRole(Gameplay.Data.UnitRole role)
+        {
+            if (_roleRing == null)
+            {
+                var go = new GameObject("RoleRing");
+                go.transform.SetParent(transform, false);
+                go.transform.localPosition = new Vector3(0f, 0.0008f, 0f);
+                go.transform.localScale = new Vector3(0.046f, 1f, 0.046f);
+                go.AddComponent<MeshFilter>().sharedMesh = UiMesh.Circle(0.16f, 24);
+                _roleRing = go.AddComponent<MeshRenderer>();
+                _roleRing.sharedMaterial = WorldUi.Shared("Fx_RoleRing", Color.white, 1f, 0.4f);
+                _roleRing.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
+
+            if (s_block == null) s_block = new MaterialPropertyBlock();
+            var color = RoleColor(role);
+            s_block.Clear();
+            s_block.SetColor(Shader.PropertyToID("_BaseColor"), color);
+            s_block.SetColor(Shader.PropertyToID("_EmissionColor"), color * 0.9f);
+            _roleRing.SetPropertyBlock(s_block);
+        }
+
         public void SetLevel(int level)
         {
             if (_gems == null) return;

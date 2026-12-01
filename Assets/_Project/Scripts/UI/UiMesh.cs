@@ -75,6 +75,18 @@ namespace RuneDefense.UI
             return Store(key, vertices, triangles);
         }
 
+        /// <summary>Flat unit square at y = 0, facing up (contact shadows).</summary>
+        public static Mesh Quad()
+        {
+            const string key = "quad";
+            if (s_cache.TryGetValue(key, out var cached) && cached != null) return cached;
+            var vertices = new List<Vector3>(6);
+            var triangles = new List<int>(6);
+            Quad(new Vector3(-0.5f, 0f, -0.5f), new Vector3(-0.5f, 0f, 0.5f), new Vector3(0.5f, 0f, 0.5f), new Vector3(0.5f, 0f, -0.5f),
+                vertices, triangles);
+            return Store(key, vertices, triangles);
+        }
+
         /// <summary>Flat disc of radius 0.5 at y = 0, facing up (light pools, range fill).</summary>
         public static Mesh Disc(int segments = 24)
         {

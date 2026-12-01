@@ -33,15 +33,21 @@ namespace RuneDefense.Editor
             return root;
         }
 
+        /// <summary>The painted-miniature shader every lit object uses (ADR-024).</summary>
+        public static Shader PaintedShader => Shader.Find("RuneDefense/Miniature") ?? Shader.Find("Universal Render Pipeline/Lit");
+
         private static Material PaletteMaterial()
         {
             const string path = MaterialRoot + "MiniaturePalette.mat";
             var material = AssetDatabase.LoadAssetAtPath<Material>(path);
             if (material == null)
             {
-                material = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+                material = new Material(PaintedShader);
                 AssetDatabase.CreateAsset(material, path);
             }
+
+            material.shader = PaintedShader;
+            material.SetFloat("_GroundShade", 1f);
             material.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(Root + "RunePalette.png"));
             material.SetColor("_BaseColor", Color.white);
             material.SetFloat("_Smoothness", .15f);
@@ -56,9 +62,13 @@ namespace RuneDefense.Editor
             var material = AssetDatabase.LoadAssetAtPath<Material>(path);
             if (material == null)
             {
-                material = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+                material = new Material(PaintedShader);
                 AssetDatabase.CreateAsset(material, path);
             }
+
+            material.shader = PaintedShader;
+            material.SetFloat("_EmissionMapStrength", 1f);
+            material.SetFloat("_GroundShade", 1f);
             var palette = AssetDatabase.LoadAssetAtPath<Texture2D>(Root + "RunePalette.png");
             material.SetTexture("_BaseMap", palette);
             material.SetColor("_BaseColor", tint);

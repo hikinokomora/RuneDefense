@@ -84,22 +84,98 @@ namespace RuneDefense.Presentation
             Add(earth, UiMesh.Slab(outer, outer, ThicknessMeters - TileHeight, 0.03f, 0.004f, false),
                 new Vector3(0f, -ThicknessMeters, 0f), 0f);
 
+            var decor = NewBatch("Decor_" + level.name, theme.decor, 0f, 0.15f);
+            var decorAlt = NewBatch("DecorAlt_" + level.name, theme.decorAlt, 0f, 0.15f);
+            var accent = NewBatch("DecorAccent_" + level.name, theme.accent, 1.8f, 0.5f);
+
+            BuildTableShadow(outer);
             BuildCells(level, random, grassA, grassB, roadA, roadB);
+            BuildTileDetails(level, theme.biome, random, decor, decorAlt, accent);
             BuildWalls(random, half, wall, wallTop);
             BuildDais(level, wall, wallTop);
 
-            Bake(earth, "Earth");
-            Bake(grassA, "Grass");
-            Bake(grassB, "GrassAlt");
-            Bake(roadA, "Road");
-            Bake(roadB, "RoadAlt");
-            Bake(wall, "Wall");
-            Bake(wallTop, "WallTop");
+            Bake(earth, "Earth", 0);
+            Bake(grassA, "Grass", 1);
+            Bake(grassB, "GrassAlt", 1);
+            Bake(roadA, "Road", 2);
+            Bake(roadB, "RoadAlt", 2);
+            Bake(wall, "Wall", 3);
+            Bake(wallTop, "WallTop", 4);
 
             BuildTorches(half, theme.flame);
             BuildPortals(level);
-            BuildBiome(level, theme, random);
+            BuildBiome(theme, random, decor, decorAlt, accent);
             BuildWeather(level, theme);
+            _introAge = 0f;
+        }
+
+        // Soft shadow of the diorama on the real table (darkens passthrough), so the board sits on the table
+        // instead of floating over it. No mat or frame: the real table stays visible around the board.
+        private void BuildTableShadow(float outer)
+        {
+            var size = outer + 0.09f;
+            var shadow = ShadowFx.Create(_visualRoot, "TableShadow", new Vector3(0f, -ThicknessMeters + 0.0004f, 0f),
+                new Vector2(size, size), new Vector2(outer / size, outer / size), 0.6f);
+            shadow.name = "TableShadow";
+        }
+
+        // Small things on the build tiles so the ground reads as a place: tufts and flowers, embers in
+        // cracks, frost crystals, rune shards.
+        private void BuildTileDetails(LevelConfig level, BoardBiome biome, System.Random random, Batch main, Batch alt, Batch accent)
+        {
+            var gem = UiMesh.Gem();
+            for (var x = 0; x < level.gridSize; x++)
+            for (var z = 0; z < level.gridSize; z++)
+            {
+                var cellPos = new Vector2Int(x, z);
+                if (!_grid.TryGetCell(cellPos, out var cell) || cell.state != CellState.Free) continue;
+                if (random.NextDouble() > 0.45) continue;
+                var local = transform.InverseTransformPoint(_grid.CellToWorld(cellPos));
+                local.y = 0.0005f;
+                var corner = local + new Vector3((random.NextDouble() < 0.5 ? -1f : 1f) * _cellSize * 0.33f, 0f,
+                    (random.NextDouble() < 0.5 ? -1f : 1f) * _cellSize * 0.33f);
+                var yaw = (float)random.NextDouble() * 360f;
+                switch (biome)
+                {
+                    case BoardBiome.Forest:
+                        Add(main, gem, corner, Quaternion.Euler(0f, yaw, 0f), new Vector3(0.008f, 0.006f, 0.008f));
+                        if (random.NextDouble() < 0.5)
+                            Add(accent, gem, corner + new Vector3(0.004f, 0.003f, 0.002f), Quaternion.identity, Vector3.one * 0.0025f);
+                        break;
+                    case BoardBiome.Ash:
+                        Add(accent, UiMesh.Slab(_cellSize * 0.35f, 0.0015f, 0.0006f, 0.0005f, 0.0002f, false), corner, yaw);
+                        break;
+                    case BoardBiome.Ice:
+                        Add(alt, gem, corner, Quaternion.Euler(0f, yaw, 0f), new Vector3(0.01f, 0.004f, 0.009f));
+                        Add(main, gem, corner + new Vector3(0.002f, 0.002f, 0f), Quaternion.Euler(10f, yaw, 0f), new Vector3(0.003f, 0.009f, 0.003f));
+                        break;
+                    default:
+                        Add(accent, gem, corner + Vector3.up * 0.002f, Quaternion.Euler(15f, yaw, 0f), new Vector3(0.0028f, 0.008f, 0.0028f));
+                        break;
+                }
+            }
+        }
+
+        // Board assembly when a session starts: layers rise from the table one after another.
+        private readonly List<Transform> _intro = new List<Transform>(32);
+        private readonly List<int> _introOrder = new List<int>(32);
+        private float _introAge = 10f;
+        private const float IntroStep = 0.14f;
+        private const float IntroPiece = 0.35f;
+
+        private void UpdateIntro()
+        {
+            if (_introAge > 2f) return;
+            _introAge += Time.deltaTime;
+            for (var i = 0; i < _intro.Count; i++)
+            {
+                if (_intro[i] == null) continue;
+                var t = Mathf.Clamp01((_introAge - _introOrder[i] * IntroStep) / IntroPiece);
+                // Overshoot a little, like a piece set down firmly.
+                var k = 1f - Mathf.Pow(1f - t, 3f) + Mathf.Sin(t * Mathf.PI) * 0.08f;
+                _intro[i].localPosition = new Vector3(0f, (k - 1f) * 0.05f, 0f);
+                _intro[i].localScale = new Vector3(1f, Mathf.Max(0.001f, Mathf.Min(1f, k)), 1f);
+            }
         }
 
         /// <summary>Torches fade out (defeat) or back in; light pools follow.</summary>
@@ -107,11 +183,8 @@ namespace RuneDefense.Presentation
 
         // Props stand on the real table outside the walls, away from the player's side (+Z) and the side
         // tablets: along the left and right edges of the far half and around the two far corners.
-        private void BuildBiome(LevelConfig level, BoardTheme theme, System.Random random)
+        private void BuildBiome(BoardTheme theme, System.Random random, Batch main, Batch alt, Batch accent)
         {
-            var main = NewBatch("Decor_" + level.name, theme.decor, 0f, 0.15f);
-            var alt = NewBatch("DecorAlt_" + level.name, theme.decorAlt, 0f, 0.15f);
-            var accent = NewBatch("DecorAccent_" + level.name, theme.accent, 1.8f, 0.5f);
             var table = -ThicknessMeters;
 
             for (var side = -1; side <= 1; side += 2)
@@ -129,9 +202,9 @@ namespace RuneDefense.Presentation
                 }
             }
 
-            Bake(main, "Decor");
-            Bake(alt, "DecorAlt");
-            Bake(accent, "DecorAccent");
+            Bake(main, "Decor", 5);
+            Bake(alt, "DecorAlt", 5);
+            Bake(accent, "DecorAccent", 5);
         }
 
         private static void Prop(BoardBiome biome, Vector3 at, System.Random random, Batch main, Batch alt, Batch accent, bool big)
@@ -428,6 +501,7 @@ namespace RuneDefense.Presentation
 
         private void Update()
         {
+            UpdateIntro();
             if (_flames.Count == 0) return;
             var t = Time.time;
             _torchLevel = Mathf.MoveTowards(_torchLevel, _torchTarget, Time.deltaTime / 1.5f);
@@ -537,6 +611,8 @@ namespace RuneDefense.Presentation
             _flames.Clear();
             _torchLights.Clear();
             _portalLights.Clear();
+            _intro.Clear();
+            _introOrder.Clear();
         }
 
         private static Batch NewBatch(string key, Color color, float emission, float smoothness)
@@ -554,7 +630,7 @@ namespace RuneDefense.Presentation
             batch.Parts.Add(new CombineInstance { mesh = mesh, transform = Matrix4x4.TRS(local, rotation, scale) });
         }
 
-        private void Bake(Batch batch, string name)
+        private void Bake(Batch batch, string name, int introOrder)
         {
             if (batch.Parts.Count == 0) return;
             var mesh = new Mesh { name = "Board_" + name, indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
@@ -568,6 +644,8 @@ namespace RuneDefense.Presentation
             renderer.sharedMaterial = batch.Material;
             renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             renderer.receiveShadows = false;
+            _intro.Add(go.transform);
+            _introOrder.Add(introOrder);
         }
     }
 }

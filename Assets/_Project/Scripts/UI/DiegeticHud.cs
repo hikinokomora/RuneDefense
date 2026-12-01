@@ -26,7 +26,7 @@ namespace RuneDefense.UI
         private const float ShelfTagY = -0.010f;
         private static readonly Color Lit = new Color(0.3f, 0.92f, 0.98f);
         private static readonly Color Unlit = new Color(0.1f, 0.16f, 0.19f);
-        private static readonly Color Warning = new Color(1f, 0.55f, 0.45f);
+        private static readonly Color Warning = WorldUi.WarningInk;
         private static readonly int ColorId = Shader.PropertyToID("_BaseColor");
         private static readonly int EmissionId = Shader.PropertyToID("_EmissionColor");
 
@@ -86,7 +86,7 @@ namespace RuneDefense.UI
             // Mana and crystal plaque on the player's left.
             var side = WorldUi.Plaque(transform, "StatusPlaque", new Vector3(LeftX, 0.03f, 0.13f), new Vector2(0.16f, 0.2f), 40f);
             WorldUi.Label(side, "МАНА", new Vector3(0f, 0.001f, -0.08f), WorldUi.Small, TextAnchor.MiddleCenter, WorldUi.MutedText);
-            _mana = WorldUi.Label(side, "", new Vector3(0f, 0.001f, -0.058f), WorldUi.Large, TextAnchor.MiddleCenter, Lit);
+            _mana = WorldUi.Label(side, "", new Vector3(0f, 0.001f, -0.058f), WorldUi.Large, TextAnchor.MiddleCenter, WorldUi.ManaInk);
             BuildStones(side);
             WorldUi.Divider(side, new Vector3(0f, 0.0005f, 0.012f), 0.11f);
             WorldUi.Label(side, "КРИСТАЛЛ", new Vector3(0f, 0.001f, 0.025f), WorldUi.Small, TextAnchor.MiddleCenter, WorldUi.MutedText);
@@ -98,6 +98,13 @@ namespace RuneDefense.UI
             _pauseKey = WorldUi.Button(transform, "Pause", "ПАУЗА", new Vector3(RightX, 0.006f, 0.13f), runtime.TogglePause, 0.12f, 0.06f, WorldUi.Large);
 
             BuildShelfLabels();
+
+            // Fork lever on the player's left, below the status tablet (maps with a second road only).
+            if (runtime.HasFork)
+            {
+                _forkKey = WorldUi.Button(transform, "Fork", "", new Vector3(LeftX, 0.006f, 0.27f), ToggleFork, 0.14f, 0.05f, WorldUi.Small);
+                UpdateForkText();
+            }
 
             // Warning tablet at the near edge; hidden until there is something to say.
             _noticeRoot = WorldUi.Plaque(transform, "Notice", new Vector3(0f, -0.022f, 0.555f), new Vector2(0.46f, 0.042f), 22f, Warning);
@@ -168,9 +175,26 @@ namespace RuneDefense.UI
                 var tag = WorldUi.Plaque(transform, "Tag_" + item.Definition.name,
                     new Vector3(local.x, ShelfTagY, local.z + row), new Vector2(0.128f, 0.046f), 18f, WorldUi.GoldColor);
                 WorldUi.Label(tag, item.Definition.displayNameRu, new Vector3(0f, 0.001f, -0.009f), WorldUi.Small);
-                _prices[i] = WorldUi.Label(tag, NumberText.Get(item.Definition.manaCost) + " маны",
-                    new Vector3(0f, 0.001f, 0.01f), WorldUi.Small, TextAnchor.MiddleCenter, WorldUi.AccentText);
+                var open = runtime.IsUnitUnlocked(item.Definition);
+                _prices[i] = WorldUi.Label(tag, open ? NumberText.Get(item.Definition.manaCost) + " маны" : "откроется позже",
+                    new Vector3(0f, 0.001f, 0.01f), WorldUi.Small, TextAnchor.MiddleCenter, open ? WorldUi.AccentText : WorldUi.MutedText);
+                if (!open) _prices[i] = null;
             }
+        }
+
+        private DiegeticButton _forkKey;
+
+        public DiegeticButton ForkKey => _forkKey;
+
+        private void ToggleFork()
+        {
+            runtime.ToggleFork();
+            UpdateForkText();
+        }
+
+        private void UpdateForkText()
+        {
+            if (_forkKey != null) _forkKey.SetText(runtime.ForkActive ? "Развилка: обход" : "Развилка: прямо");
         }
 
         private void ShowNotice(string message)

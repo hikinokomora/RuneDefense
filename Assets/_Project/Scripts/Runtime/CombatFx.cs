@@ -319,6 +319,9 @@ namespace RuneDefense.Runtime
 
         public void PlayRing(Vector3 position, float radius, Color color) => Spawn(_rings, position, radius, color, RingSeconds, false);
 
+        /// <summary>Slow wide ring of light rolling over the whole board (a wave was beaten).</summary>
+        public void Sweep(Vector3 position, float radius, Color color) => Spawn(_rings, position, radius, color, 1.2f, false);
+
         /// <summary>Thin circle showing an attack radius for a moment (after placing or merging).</summary>
         public void ShowRange(Vector3 position, float radius, Color color) => Spawn(_ranges, position, radius, color, RangeSeconds, true);
 

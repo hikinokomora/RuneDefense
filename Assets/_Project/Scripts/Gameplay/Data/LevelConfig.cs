@@ -50,7 +50,21 @@ namespace RuneDefense.Gameplay.Data
         [Tooltip("Set for the endless siege: waves continue forever by this curve.")]
         public EndlessConfig endless;
 
+        [Header("Unlocks (ADR-024)")]
+        [Tooltip("Shelf defenders available on this map; empty = all.")]
+        public UnitDefinition[] units = new UnitDefinition[0];
+        [Tooltip("How many spells of the stand are open (0-3, in stand order).")]
+        [Range(0, 3)] public int spells = 3;
+        public bool fusion = true;
+        public bool dragonRaids = true;
+
+        [Header("Fork")]
+        [Tooltip("Portal whose enemies can be switched to the fork route by the lever; -1 = no fork.")]
+        public int forkPortal = -1;
+        public RouteDefinition forkRoute = new RouteDefinition();
+
         public bool IsEndless => endless != null;
+        public bool HasFork => forkPortal >= 0 && forkRoute != null && forkRoute.waypoints != null && forkRoute.waypoints.Length > 1;
 
         /// <summary>Grid cell nearest to the crystal, used as the end of every route.</summary>
         public Vector2Int CenterCell => new Vector2Int(gridSize / 2, gridSize / 2);

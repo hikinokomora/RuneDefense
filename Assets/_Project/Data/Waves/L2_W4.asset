@@ -69,3 +69,21 @@ MonoBehaviour:
     portalIndex: 2
     startDelaySeconds: 8
     healthMultiplier: 1
+  - enemy: {fileID: 11400000, guid: 94717a629de709d49b20a039db46da37, type: 2}
+    count: 2
+    intervalSeconds: 0.9
+    portalIndex: 0
+    startDelaySeconds: 9
+    healthMultiplier: 1
+  - enemy: {fileID: 11400000, guid: 94717a629de709d49b20a039db46da37, type: 2}
+    count: 2
+    intervalSeconds: 0.9
+    portalIndex: 1
+    startDelaySeconds: 9.5
+    healthMultiplier: 1
+  - enemy: {fileID: 11400000, guid: 94717a629de709d49b20a039db46da37, type: 2}
+    count: 2
+    intervalSeconds: 0.9
+    portalIndex: 2
+    startDelaySeconds: 10
+    healthMultiplier: 1

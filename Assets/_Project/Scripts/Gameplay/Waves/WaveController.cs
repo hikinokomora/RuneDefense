@@ -54,6 +54,9 @@ namespace RuneDefense.Gameplay.Waves
         /// <summary>Index of the current (or upcoming) wave.</summary>
         public int CurrentWaveIndex => waveIndex;
 
+        /// <summary>Difficulty scale applied to every spawned enemy's health.</summary>
+        public float HealthMultiplier { get; set; } = 1f;
+
         /// <summary>Number of waves in the level; for endless levels the number generated so far.</summary>
         public int WaveCount => endless ? waves.Count : waveCount;
 
@@ -265,8 +268,8 @@ namespace RuneDefense.Gameplay.Waves
                 }
 
                 WaveGroup group = groups[i];
-                PathRoute route = routes.Get(group.portalIndex);
-                if (spawner != null) spawner.Spawn(group.enemy, route, group.portalIndex, group.HealthScale);
+                PathRoute route = group.enemy.flying ? routes.GetFlight(group.portalIndex) : routes.Get(group.portalIndex);
+                if (spawner != null) spawner.Spawn(group.enemy, route, group.portalIndex, group.HealthScale * HealthMultiplier);
 
                 remaining[i]--;
 

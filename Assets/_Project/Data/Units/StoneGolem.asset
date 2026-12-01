@@ -26,3 +26,6 @@ MonoBehaviour:
   fx: 5
   tint: {r: 1, g: 1, b: 1, a: 1}
   onShelf: 1
+  role: 1
+  hitsFlying: 0
+  projectile: 0

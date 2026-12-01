@@ -92,6 +92,16 @@ namespace RuneDefense.Runtime
             }
 
             _shown = true;
+            // Routes are read every frame: the fork lever can switch a portal to its second road.
+            var set = _runtime.Context.Routes;
+            var longest = 0f;
+            for (var r = 0; r < _routes.Length; r++)
+            {
+                _routes[r] = set.Get(r);
+                if (_routes[r] != null) longest = Mathf.Max(longest, _routes[r].Length);
+            }
+
+            _period = (longest + SpacingCells * _cell * (ArrowsPerRoute - 1)) / Mathf.Max(1e-4f, SpeedCells * _cell) + PauseSeconds;
             _clock += Time.deltaTime;
             if (_clock > _period) _clock -= _period;
 

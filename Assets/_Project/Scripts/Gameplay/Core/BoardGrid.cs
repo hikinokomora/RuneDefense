@@ -222,6 +222,12 @@ namespace RuneDefense.Gameplay.Core
 
                 if (points.Length == 1) MarkPathCell(points[0]);
             }
+
+            if (level.HasFork)
+            {
+                Vector2Int[] fork = level.forkRoute.waypoints;
+                for (int i = 1; i < fork.Length; i++) MarkSegment(fork[i - 1], fork[i]);
+            }
         }
 
         private void MarkSegment(Vector2Int from, Vector2Int to)

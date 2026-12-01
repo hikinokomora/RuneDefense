@@ -52,6 +52,8 @@ namespace RuneDefense.Editor
             var orc = CreateEnemy("Orc");
             var wraith = CreateEnemy("Wraith");
             var troll = CreateEnemy("Troll");
+            var bat = CreateEnemy("Bat");
+            var shieldBearer = CreateEnemy("ShieldBearer");
 
             var archer = CreateUnit("Archer");
             var frost = CreateUnit("FrostSpirit");
@@ -72,6 +74,7 @@ namespace RuneDefense.Editor
             var magmaGolem = CreateUnit("MagmaGolem", "StoneGolem", magmaTint);
             var archmage = CreateUnit("Archmage", "Mage", archmageTint);
             EnsureGlowMaterial();
+            EnsureFxMaterial("Assets/Resources/Fx/ContactShadow.mat", "RuneDefense/ContactShadow", "ContactShadow");
 
             CreateCrystal();
             CreateDragon();
@@ -86,6 +89,15 @@ namespace RuneDefense.Editor
             var orcDef = CreateEnemyDefinition("Orc", "Орк", orc, 200f, 0.42f, 10, 12, false, SlapResponse.FinishWounded, 7f);
             var wraithDef = CreateEnemyDefinition("Wraith", "Призрак", wraith, 70f, 0.95f, 8, 7, true, SlapResponse.FinishWounded, 0f);
             var trollDef = CreateEnemyDefinition("Troll", "Тролль", troll, 1000f, 0.33f, 30, 60, false, SlapResponse.Chip, 10f);
+            // ADR-024: bats fly straight to the crystal (only arrows, bolts, mages and frost reach them);
+            // shield bearers block 75 % of arrows and bolts (spears, golems, fire, catapult, spells break them).
+            var batDef = CreateEnemyDefinition("Bat", "Летучая мышь", bat, 35f, 1.05f, 4, 4, false, SlapResponse.Kill, 0f);
+            batDef.flying = true;
+            batDef.chunkColor = new Color(0.22f, 0.24f, 0.32f);
+            var shieldDef = CreateEnemyDefinition("ShieldBearer", "Щитоносец", shieldBearer, 200f, 0.4f, 12, 14, false,
+                SlapResponse.FinishWounded, 4f);
+            shieldDef.projectileBlock = 0.75f;
+            shieldDef.chunkColor = new Color(0.55f, 0.4f, 0.3f);
             goblinDef.chunkColor = new Color(0.45f, 0.62f, 0.25f);
             orcDef.chunkColor = new Color(0.4f, 0.47f, 0.33f);
             wraithDef.chunkColor = new Color(0.72f, 0.7f, 0.9f);
@@ -102,12 +114,12 @@ namespace RuneDefense.Editor
             var golemDef = CreateUnitDefinition("StoneGolem", "Каменный голем", golem, 70, 55f, 1.4f, 1.5f,
                 UnitAttackKind.SingleTarget, 0f, 0f, UnitFx.Slam);
             // smart9: 9 per 0.55 s (0.65 DPS per mana) made the bot spam spears; now 11.4 DPS for 25.
-            CreateUnitDefinition("Spearman", "Копейщик", spearman, 25, 8f, 1.2f, 0.7f,
+            var spearDef = CreateUnitDefinition("Spearman", "Копейщик", spearman, 25, 8f, 1.2f, 0.7f,
                 UnitAttackKind.SingleTarget, 0f, 0f, UnitFx.Thrust);
             // smart7: 55 mana / 34 per 1.8 s won every map with crossbows alone; trimmed to 16 DPS for 60.
-            CreateUnitDefinition("Crossbowman", "Арбалетчик", crossbowman, 60, 32f, 2.6f, 2.0f,
+            var crossbowDef = CreateUnitDefinition("Crossbowman", "Арбалетчик", crossbowman, 60, 32f, 2.6f, 2.0f,
                 UnitAttackKind.SingleTarget, 0f, 0f, UnitFx.Bolt);
-            CreateUnitDefinition("Catapult", "Катапульта", catapult, 90, 26f, 3.2f, 3f,
+            var catapultDef = CreateUnitDefinition("Catapult", "Катапульта", catapult, 90, 26f, 3.2f, 3f,
                 UnitAttackKind.SplashAtTarget, 0.75f, 0f, UnitFx.Boulder, 0.6f);
             var mageDef = CreateUnitDefinition("Mage", "Маг", mage, 100, 48f, 2.4f, 4.5f,
                 UnitAttackKind.Meteor, 0.95f, 0f, UnitFx.Meteor, 0.9f);
@@ -121,6 +133,20 @@ namespace RuneDefense.Editor
                 UnitAttackKind.AreaOfEffect, 0f, 0f, UnitFx.Fire, 0f, magmaTint);
             var archmageDef = CreateUnitDefinition("Archmage", "Архимаг", archmage, 150, 85f, 2.8f, 4f,
                 UnitAttackKind.Meteor, 1.15f, 0f, UnitFx.Meteor, 0.8f, archmageTint);
+            // Roles (base ring colour), who reaches flying bats, whose hits are arrows/bolts (blocked by shields).
+            Roles(archerDef, UnitRole.Ranged, true, true);
+            Roles(crossbowDef, UnitRole.Ranged, true, true);
+            Roles(fireArcherDef, UnitRole.Ranged, true, true);
+            Roles(frostArcherDef, UnitRole.Ranged, true, true);
+            Roles(spearDef, UnitRole.Melee, false, false);
+            Roles(golemDef, UnitRole.Melee, false, false);
+            Roles(catapultDef, UnitRole.Siege, false, false);
+            Roles(fireDef, UnitRole.Magic, false, false);
+            Roles(magmaDef, UnitRole.Magic, false, false);
+            Roles(mageDef, UnitRole.Magic, true, false);
+            Roles(archmageDef, UnitRole.Magic, true, false);
+            Roles(frostDef, UnitRole.Control, true, false);
+
             CreateFusionBook(new[]
             {
                 (archerDef, fireDef, fireArcherDef),
@@ -157,6 +183,8 @@ namespace RuneDefense.Editor
             var o = orcDef;
             var w = wraithDef;
             var t = trollDef;
+            var bt = batDef;
+            var sh = shieldDef;
 
             // Waves: groups marked "spread" are split over every portal of the level.
             var wavesL1 = CreateWaveSet("L1", 2, 15f, new[]
@@ -170,7 +198,8 @@ namespace RuneDefense.Editor
                 new[] { Spread(o, 6, 2f), Spread(w, 8, 1.2f, 3f), Spread(g, 14, 0.7f, 8f) },
                 new[] { Spread(g, 20, 0.7f), Spread(o, 6, 2.2f, 4f), Spread(w, 6, 1.3f, 6f), At(t, 1, 0, 1f, 10f) }
             });
-            var level = CreateLevel(wavesL1, "Level1", "Лесная застава", 110, 1.2f,
+            // deep1: with only four defenders map 1 ended at 20 HP; a little more mana for the first map.
+            var level = CreateLevel(wavesL1, "Level1", "Лесная застава", 125, 1.3f,
                 new[] { new Vector2Int(0, 0), new Vector2Int(6, 6) },
                 new[]
                 {
@@ -183,11 +212,11 @@ namespace RuneDefense.Editor
                 new[] { Spread(g, 9, 1.5f) },
                 new[] { Spread(g, 15, 1f), Spread(w, 3, 1.6f, 4f) },
                 new[] { Spread(g, 15, 1f), Spread(o, 3, 2.5f, 4f) },
-                new[] { Spread(g, 21, 0.8f), Spread(o, 6, 2.2f, 4f), Spread(w, 3, 1.5f, 7f) },
+                new[] { Spread(g, 21, 0.8f), Spread(o, 6, 2.2f, 4f), Spread(w, 3, 1.5f, 7f), Spread(bt, 6, 0.9f, 9f) },
                 new[] { Spread(g, 18, 0.8f), Spread(w, 9, 1.3f, 3f), Spread(o, 3, 2.5f, 6f) },
-                new[] { Spread(g, 27, 0.6f), Spread(w, 9, 1.2f, 3f), Spread(o, 3, 2.5f, 8f) },
+                new[] { Spread(g, 27, 0.6f), Spread(w, 9, 1.2f, 3f), Spread(o, 3, 2.5f, 8f), Spread(bt, 9, 0.8f, 5f) },
                 new[] { Spread(o, 9, 1.9f), Spread(w, 9, 1.2f, 3f), Spread(g, 15, 0.7f, 8f) },
-                new[] { Spread(g, 24, 0.7f), Spread(o, 6, 2f, 4f), Spread(w, 9, 1.3f, 6f), At(t, 1, 1, 1f, 10f) }
+                new[] { Spread(g, 24, 0.7f), Spread(o, 6, 2f, 4f), Spread(w, 9, 1.3f, 6f), Spread(bt, 9, 0.8f, 8f), At(t, 1, 1, 1f, 10f) }
             });
             var layoutL2Portals = new[] { new Vector2Int(0, 0), new Vector2Int(6, 0), new Vector2Int(6, 6) };
             var layoutL2Routes = new[]
@@ -203,11 +232,11 @@ namespace RuneDefense.Editor
             {
                 new[] { Spread(g, 8, 1.5f), Spread(w, 4, 1.8f, 3f) },
                 new[] { Spread(g, 12, 1.2f), Spread(w, 4, 1.6f, 4f) },
-                new[] { Spread(g, 12, 1.1f), Spread(o, 4, 2.5f, 5f), Spread(w, 4, 1.5f, 8f) },
+                new[] { Spread(g, 12, 1.1f), Spread(o, 4, 2.5f, 5f), Spread(w, 4, 1.5f, 8f), Spread(sh, 2, 3f, 6f) },
                 new[] { Spread(g, 20, 0.8f), Spread(o, 4, 2.5f, 4f), Spread(w, 12, 1.2f, 5f) },
-                new[] { Spread(w, 16, 1.1f), Spread(o, 8, 2f, 4f), Spread(g, 12, 0.8f, 6f) },
-                new[] { Spread(g, 28, 0.6f), Spread(w, 16, 1.1f, 3f) },
-                new[] { Spread(o, 8, 2f), Spread(w, 16, 1.1f, 3f), Spread(g, 12, 0.8f, 8f) },
+                new[] { Spread(w, 16, 1.1f), Spread(o, 4, 2f, 4f), Spread(sh, 2, 2.6f, 5f), Spread(g, 12, 0.8f, 6f) },
+                new[] { Spread(g, 28, 0.6f), Spread(w, 16, 1.1f, 3f), Spread(bt, 8, 0.8f, 6f) },
+                new[] { Spread(o, 4, 2f), Spread(sh, 3, 2.4f, 2f), Spread(w, 16, 1.1f, 3f), Spread(g, 12, 0.8f, 8f) },
                 new[] { Spread(g, 24, 0.7f), Spread(o, 8, 2f, 4f), Spread(w, 16, 1.2f, 6f), At(t, 1, 0, 1f, 10f), At(t, 1, 3, 1f, 16f) }
             });
             // Cramped by design (merges decide it); income trimmed after smart5 left 465 mana unspent.
@@ -227,6 +256,34 @@ namespace RuneDefense.Editor
                 layoutL2Portals, layoutL2Routes);
             endlessLevel.endless = endless;
             EditorUtility.SetDirty(endlessLevel);
+
+            // Gradual unlock (ADR-024): map 1 teaches the basics, map 2 adds golem, crossbow, meteor and ice,
+            // map 3 opens everything (catapult, mage, lightning, fusion). Dragon raids from map 2.
+            var level2 = AssetDatabase.LoadAssetAtPath<LevelConfig>($"{DataFolder}/Levels/Level2.asset");
+            var level3 = AssetDatabase.LoadAssetAtPath<LevelConfig>($"{DataFolder}/Levels/Level3.asset");
+            Unlocks(level, new[] { spearDef, archerDef, frostDef, fireDef }, 0, false, false);
+            Unlocks(level2, new[] { spearDef, archerDef, frostDef, fireDef, golemDef, crossbowDef }, 2, false, true);
+            Unlocks(level3, new UnitDefinition[0], 3, true, true);
+            Unlocks(endlessLevel, new UnitDefinition[0], 3, true, true);
+
+            // Fork on the ash wasteland: the eastern portal can be sent the long way round, into the western road.
+            level2.forkPortal = 1;
+            level2.forkRoute = new LevelConfig.RouteDefinition
+            {
+                waypoints = new[]
+                {
+                    new Vector2Int(6, 0), new Vector2Int(5, 0), new Vector2Int(5, 2), new Vector2Int(4, 2), new Vector2Int(1, 2),
+                    new Vector2Int(1, 3), new Vector2Int(3, 3)
+                }
+            };
+            EditorUtility.SetDirty(level2);
+            foreach (var other in new[] { level, level3, endlessLevel })
+            {
+                other.forkPortal = -1;
+                EditorUtility.SetDirty(other);
+            }
+
+            CreateTalentBook();
 
             // Diorama themes: forest, ash wasteland, ice citadel, dusk siege.
             SetTheme(level, new BoardTheme());
@@ -418,6 +475,8 @@ namespace RuneDefense.Editor
                 Debug.Log($"[Content] created {path}");
             }
 
+            // Every runtime material (board, tablets, effects) is a clone of this one: painted style (ADR-024).
+            material.shader = MiniatureAssets.PaintedShader;
             // Runtime clones are drawn with DrawMeshInstanced (hands); a material in the build must use
             // instancing, otherwise URP strips the instanced shader variant from the player.
             material.enableInstancing = true;
@@ -448,10 +507,11 @@ namespace RuneDefense.Editor
             var material = AssetDatabase.LoadAssetAtPath<Material>(path);
             if (material == null)
             {
-                material = new Material(Shader.Find("Universal Render Pipeline/Lit")) { name = name };
+                material = new Material(MiniatureAssets.PaintedShader) { name = name };
                 AssetDatabase.CreateAsset(material, path);
             }
 
+            material.shader = MiniatureAssets.PaintedShader;
             material.enableInstancing = true;
             material.SetColor("_BaseColor", color);
             material.SetFloat("_Smoothness", 0.15f);
@@ -480,8 +540,8 @@ namespace RuneDefense.Editor
             go.AddComponent<HitFlash>();
             go.AddComponent<EnemyHealthBar>();
             go.AddComponent<MiniatureMotion>().Configure(name == "Goblin" ? MiniatureMotion.Gait.Hop
-                : name == "Orc" ? MiniatureMotion.Gait.Waddle
-                : name == "Wraith" ? MiniatureMotion.Gait.Float
+                : name == "Orc" || name == "ShieldBearer" ? MiniatureMotion.Gait.Waddle
+                : name == "Wraith" || name == "Bat" ? MiniatureMotion.Gait.Float
                 : MiniatureMotion.Gait.Stomp);
 
             var path = $"{EnemyPrefabFolder}/{name}.prefab";
@@ -606,6 +666,47 @@ namespace RuneDefense.Editor
             return asset;
         }
 
+        private static void Unlocks(LevelConfig level, UnitDefinition[] units, int spells, bool fusion, bool dragon)
+        {
+            if (level == null) return;
+            level.units = units;
+            level.spells = spells;
+            level.fusion = fusion;
+            level.dragonRaids = dragon;
+            EditorUtility.SetDirty(level);
+        }
+
+        private static void CreateTalentBook()
+        {
+            var path = $"{DataFolder}/TalentBook.asset";
+            var asset = AssetDatabase.LoadAssetAtPath<TalentBook>(path);
+            if (asset == null)
+            {
+                asset = ScriptableObject.CreateInstance<TalentBook>();
+                AssetDatabase.CreateAsset(asset, path);
+            }
+
+            // 10 stars of talents against 9 earnable: the player has to choose.
+            asset.talents = new List<TalentBook.Talent>
+            {
+                new TalentBook.Talent { nameRu = "Орлиный глаз", descriptionRu = "Стрелки бьют на 12 % дальше", cost = 2, kind = TalentKind.RangedRange, value = 0.12f },
+                new TalentBook.Talent { nameRu = "Закалка", descriptionRu = "Копейщик и голем +20 % урона", cost = 2, kind = TalentKind.MeleeDamage, value = 0.2f },
+                new TalentBook.Talent { nameRu = "Запас маны", descriptionRu = "+30 маны в начале", cost = 1, kind = TalentKind.StartMana, value = 30f },
+                new TalentBook.Talent { nameRu = "Крепкий кристалл", descriptionRu = "+25 к здоровью кристалла", cost = 2, kind = TalentKind.CrystalHealth, value = 25f },
+                new TalentBook.Talent { nameRu = "Рунная экономия", descriptionRu = "Заклинания на 10 маны дешевле", cost = 2, kind = TalentKind.SpellDiscount, value = 10f },
+                new TalentBook.Talent { nameRu = "Драконоборец", descriptionRu = "Удар и награда за дракона +50 %", cost = 1, kind = TalentKind.DragonSlayer, value = 0.5f }
+            };
+            EditorUtility.SetDirty(asset);
+        }
+
+        private static void Roles(UnitDefinition definition, UnitRole role, bool hitsFlying, bool projectile)
+        {
+            definition.role = role;
+            definition.hitsFlying = hitsFlying;
+            definition.projectile = projectile;
+            EditorUtility.SetDirty(definition);
+        }
+
         private static void CreateSpell(string assetName, SpellKind kind, string displayNameRu, int cost, float cooldown, Color color,
             Action<SpellDefinition> setup)
         {
@@ -642,6 +743,23 @@ namespace RuneDefense.Editor
             foreach (var (first, second, result) in recipes)
                 asset.recipes.Add(new FusionBook.Recipe { first = first, second = second, result = result });
             EditorUtility.SetDirty(asset);
+        }
+
+        private static void EnsureFxMaterial(string path, string shaderName, string materialName)
+        {
+            var shader = Shader.Find(shaderName);
+            if (shader == null) throw new InvalidOperationException("Shader " + shaderName + " is missing");
+            if (!AssetDatabase.IsValidFolder("Assets/Resources/Fx")) AssetDatabase.CreateFolder("Assets/Resources", "Fx");
+            var material = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (material == null)
+            {
+                material = new Material(shader) { name = materialName };
+                AssetDatabase.CreateAsset(material, path);
+            }
+
+            material.shader = shader;
+            material.enableInstancing = true;
+            EditorUtility.SetDirty(material);
         }
 
         /// <summary>Resources material for light pools, so the additive glow shader ships in the build.</summary>

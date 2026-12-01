@@ -56,6 +56,15 @@ namespace RuneDefense.Gameplay.Data
         [Tooltip("Shown on the shelf; hybrids exist only through fusion.")]
         public bool onShelf = true;
 
+        [Tooltip("Role (base ring colour).")]
+        public UnitRole role = UnitRole.Ranged;
+
+        [Tooltip("Can target flying enemies (bats).")]
+        public bool hitsFlying;
+
+        [Tooltip("Hits count as arrows/bolts: shield bearers block most of them.")]
+        public bool projectile;
+
         /// <summary>Clamps inspector values so bad assets cannot break combat math.</summary>
         private void OnValidate()
         {

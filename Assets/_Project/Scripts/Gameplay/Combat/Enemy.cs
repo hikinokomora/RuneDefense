@@ -123,10 +123,18 @@ namespace RuneDefense.Gameplay.Combat
             if (routeDistance >= route.Length) ReachedCrystal();
         }
 
-        /// <summary>Unit hit: armor of the definition reduces it first.</summary>
-        public void ApplyHit(float amount)
+        /// <summary>Flies above the road (bats); only some defenders reach it.</summary>
+        public bool IsFlying => definition != null && definition.flying;
+
+        /// <summary>Unit hit: a shield blocks part of arrows and bolts, then armor reduces it.</summary>
+        public void ApplyHit(float amount, bool projectile = false)
         {
-            if (definition != null) amount = definition.DamageAfterArmor(amount);
+            if (definition != null)
+            {
+                if (projectile && definition.projectileBlock > 0f) amount *= 1f - definition.projectileBlock;
+                amount = definition.DamageAfterArmor(amount);
+            }
+
             ApplyDamage(amount);
         }
 

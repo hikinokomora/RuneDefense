@@ -87,3 +87,15 @@ MonoBehaviour:
     portalIndex: 3
     startDelaySeconds: 9.5
     healthMultiplier: 1
+  - enemy: {fileID: 11400000, guid: c4ddd8922feec294c842958e05664371, type: 2}
+    count: 1
+    intervalSeconds: 3
+    portalIndex: 0
+    startDelaySeconds: 6
+    healthMultiplier: 1
+  - enemy: {fileID: 11400000, guid: c4ddd8922feec294c842958e05664371, type: 2}
+    count: 1
+    intervalSeconds: 3
+    portalIndex: 1
+    startDelaySeconds: 6.5
+    healthMultiplier: 1

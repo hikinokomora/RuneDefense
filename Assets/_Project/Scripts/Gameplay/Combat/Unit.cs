@@ -150,7 +150,7 @@ namespace RuneDefense.Gameplay.Combat
             if (cooldown > 0f || pendingImpact) return;
 
             float radiusMeters = UnitStats.Radius(definition, level) * cellSize;
-            Enemy target = registry != null ? registry.FindBestTarget(worldPosition, radiusMeters) : null;
+            Enemy target = registry != null ? registry.FindBestTarget(worldPosition, radiusMeters, definition.hitsFlying) : null;
             if (target == null || !target.IsAlive) return;
 
             cooldown = UnitStats.AttackInterval(definition, level);
@@ -177,7 +177,7 @@ namespace RuneDefense.Gameplay.Combat
             }
             else
             {
-                if (damage > 0f) target.ApplyHit(damage);
+                if (damage > 0f) target.ApplyHit(damage, definition.projectile);
                 if (definition.slowFactor > 0f) target.ApplySlow(definition.slowFactor, 1.5f);
             }
 
@@ -205,6 +205,7 @@ namespace RuneDefense.Gameplay.Combat
             {
                 Enemy candidate = enemies[i];
                 if (candidate == null || !candidate.IsAlive) continue;
+                if (candidate.IsFlying && !definition.hitsFlying) continue;
                 Vector3 p = candidate.transform.position;
                 if ((p - worldPosition).sqrMagnitude > sqrRange) continue;
 
@@ -252,8 +253,11 @@ namespace RuneDefense.Gameplay.Combat
             {
                 Enemy enemy = enemies[i];
                 if (enemy == null || !enemy.IsAlive) continue;
-                if ((enemy.transform.position - center).sqrMagnitude > sqr) continue;
-                enemy.ApplyHit(damage);
+                if (enemy.IsFlying && !definition.hitsFlying) continue;
+                Vector3 d = enemy.transform.position - center;
+                d.y = 0f;
+                if (d.sqrMagnitude > sqr) continue;
+                enemy.ApplyHit(damage, definition.projectile);
             }
         }
 
@@ -276,6 +280,7 @@ namespace RuneDefense.Gameplay.Combat
             {
                 Enemy enemy = enemies[i];
                 if (enemy == null || !enemy.IsAlive) continue;
+                if (enemy.IsFlying && !definition.hitsFlying) continue;
                 if ((enemy.transform.position - worldPosition).sqrMagnitude > sqrRadius) continue;
 
                 enemy.ApplyHit(damage);
@@ -303,6 +308,7 @@ namespace RuneDefense.Gameplay.Combat
                 {
                     Enemy enemy = enemies[i];
                     if (enemy == null || !enemy.IsAlive) continue;
+                    if (enemy.IsFlying && !definition.hitsFlying) continue;
                     if ((enemy.transform.position - worldPosition).sqrMagnitude > sqrRadius) continue;
 
                     enemy.ApplySlow(strength, duration * 1.5f);

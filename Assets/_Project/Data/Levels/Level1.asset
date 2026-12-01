@@ -31,8 +31,8 @@ MonoBehaviour:
     - {x: 0, y: 6}
     - {x: 0, y: 3}
     - {x: 3, y: 3}
-  startingMana: 110
-  passiveManaPerSecond: 1.2
+  startingMana: 125
+  passiveManaPerSecond: 1.3
   crystalHealth: 100
   earlyStartManaBonus: 10
   waves:
@@ -59,3 +59,14 @@ MonoBehaviour:
     accent: {r: 0.85, g: 1, b: 0.45, a: 1}
     weather: {r: 0.9, g: 0.9, b: 0.9, a: 1}
   endless: {fileID: 0}
+  units:
+  - {fileID: 11400000, guid: 5c54704d9fad4db4e9ec7f86b7ecaebc, type: 2}
+  - {fileID: 11400000, guid: c7351ffbecda75b48b1c3b45ff524255, type: 2}
+  - {fileID: 11400000, guid: 04a9d738f3945f54180419d12075cf11, type: 2}
+  - {fileID: 11400000, guid: 1f7bafe096d3deb469259c9c37a9d2c3, type: 2}
+  spells: 0
+  fusion: 0
+  dragonRaids: 0
+  forkPortal: -1
+  forkRoute:
+    waypoints: []

@@ -43,6 +43,7 @@ namespace RuneDefense.Runtime
         private float _hitStrength;
         private float _deathAge = -1f;
         private int _lastHp = int.MaxValue;
+        private float _spawnTime;
         private float _flashUntil;
         private System.Random _random;
 
@@ -56,6 +57,7 @@ namespace RuneDefense.Runtime
             _visualRotation = _visual.localRotation;
             _visualScale = _visual.localScale;
             _random = new System.Random(7919);
+            _spawnTime = Time.time;
             _crystal.HealthChanged += HandleHit;
             _crystal.Destroyed += HandleDestroyed;
 
@@ -147,6 +149,10 @@ namespace RuneDefense.Runtime
                 _deathAge += dt;
                 scale *= Mathf.Clamp01(1f - _deathAge / 0.35f);
             }
+
+            // Rises out of the dais after the board has assembled.
+            var appear = Mathf.Clamp01((Time.time - _spawnTime - 0.6f) / 0.5f);
+            if (appear < 1f) scale *= Mathf.Max(0.001f, 1f - Mathf.Pow(1f - appear, 3f) + Mathf.Sin(appear * Mathf.PI) * 0.12f);
 
             _visual.localPosition = _visualBase + _hitDirection * (0.006f * wobble);
             _visual.localRotation = Quaternion.AngleAxis(14f * wobble, tiltAxis) * _visualRotation;

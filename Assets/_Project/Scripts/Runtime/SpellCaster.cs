@@ -53,6 +53,8 @@ namespace RuneDefense.Runtime
 
         public SpellDefinition[] Spells => spells;
         public int CastCount { get; private set; }
+        /// <summary>Enemies struck by the last chain lightning.</summary>
+        public int LastChainHits { get; private set; }
 
         private void Awake()
         {
@@ -92,9 +94,20 @@ namespace RuneDefense.Runtime
         {
             reason = null;
             if (spell == null || runtime == null || !runtime.CanInteract) return false;
+            if (!IsOpen(spell)) { reason = spell.displayNameRu + " откроется на следующих заставах"; return false; }
             if (CooldownLeft(spell) > 0f) { reason = spell.displayNameRu + ": ещё " + Mathf.CeilToInt(CooldownLeft(spell)) + " с"; return false; }
-            if (!runtime.CanAfford(spell.manaCost)) { reason = "Не хватает маны: " + spell.displayNameRu + " — " + spell.manaCost; return false; }
+            if (!runtime.CanAfford(Cost(spell))) { reason = "Не хватает маны: " + spell.displayNameRu + " — " + Cost(spell); return false; }
             return true;
+        }
+
+        /// <summary>Mana cost after the rune-economy talent.</summary>
+        public int Cost(SpellDefinition spell) => spell == null ? 0 : Mathf.Max(5, spell.manaCost - (runtime != null ? runtime.SpellDiscount : 0));
+
+        /// <summary>Open on this map (spells unlock in stand order).</summary>
+        public bool IsOpen(SpellDefinition spell)
+        {
+            var index = IndexOf(spell);
+            return index >= 0 && (runtime == null || index < runtime.OpenSpells);
         }
 
         /// <summary>Casts at a point on the board surface; refuses (with a notice) when not possible.</summary>
@@ -144,7 +157,7 @@ namespace RuneDefense.Runtime
                     break;
             }
 
-            runtime.SpendMana(spell.manaCost);
+            runtime.SpendMana(Cost(spell));
             _readyAt[IndexOf(spell)] = _clock + spell.cooldownSeconds;
             CastCount++;
             Debug.Log($"[Spell] {spell.name} at {point}");
@@ -181,6 +194,7 @@ namespace RuneDefense.Runtime
             }
 
             ExtraTarget?.Invoke(point, radius * 2f, spell.damage * 0.5f);
+            LastChainHits = count;
             for (var i = 0; i < count; i++) _chain[i] = null;
             return true;
         }

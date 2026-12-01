@@ -12,6 +12,12 @@ namespace RuneDefense.Gameplay.Data
         [Tooltip("Colour of the chunks the figurine breaks into when it dies.")]
         public Color chunkColor = new Color(0.45f, 0.6f, 0.25f);
 
+        [Tooltip("Flies straight from the portal to the crystal, above the road; only defenders that hit flying reach it.")]
+        public bool flying;
+
+        [Tooltip("Share of arrow and bolt damage blocked by a shield (0 = none).")]
+        [Range(0f, 1f)] public float projectileBlock;
+
         [Tooltip("Prefab pooled by the spawner.")]
         public GameObject prefab;
 

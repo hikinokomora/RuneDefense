@@ -12,12 +12,25 @@ namespace RuneDefense.Gameplay.Combat
         private static readonly float[] DamageMultipliers = { 1f, 1.6f, 2.56f };
         private static readonly float[] RadiusMultipliers = { 1f, 1.1f, 1.21f };
 
+        /// <summary>Talent bonuses per role (index = UnitRole), set once per session: 0.1 = +10 %.</summary>
+        public static readonly float[] RoleRangeBonus = new float[5];
+        public static readonly float[] RoleDamageBonus = new float[5];
+
+        public static void ClearBonuses()
+        {
+            for (int i = 0; i < RoleRangeBonus.Length; i++)
+            {
+                RoleRangeBonus[i] = 0f;
+                RoleDamageBonus[i] = 0f;
+            }
+        }
+
         /// <summary>Damage of the unit at the given merge level.</summary>
         public static float Damage(UnitDefinition definition, int level)
         {
             if (definition == null) return 0f;
 
-            return definition.damage * Multiplier(DamageMultipliers, level);
+            return definition.damage * Multiplier(DamageMultipliers, level) * (1f + RoleDamageBonus[(int)definition.role]);
         }
 
         /// <summary>Attack radius in grid cells at the given merge level.</summary>
@@ -25,7 +38,7 @@ namespace RuneDefense.Gameplay.Combat
         {
             if (definition == null) return 0f;
 
-            return definition.rangeCells * Multiplier(RadiusMultipliers, level);
+            return definition.rangeCells * Multiplier(RadiusMultipliers, level) * (1f + RoleRangeBonus[(int)definition.role]);
         }
 
         /// <summary>Seconds between attacks; merging does not change the attack rate.</summary>

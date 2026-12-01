@@ -1,0 +1,26 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 379ae1db747de4141a7833df4c1c0aaa, type: 3}
+  m_Name: Bat
+  m_EditorClassIdentifier: Assembly-CSharp::RuneDefense.Gameplay.Data.EnemyDefinition
+  displayNameRu: "\u041B\u0435\u0442\u0443\u0447\u0430\u044F \u043C\u044B\u0448\u044C"
+  chunkColor: {r: 0.22, g: 0.24, b: 0.32, a: 1}
+  flying: 1
+  projectileBlock: 0
+  prefab: {fileID: 3323776771758843286, guid: 02e5d98c4c056c94a97e77c012c14d37, type: 3}
+  maxHealth: 35
+  speedCellsPerSecond: 1.05
+  armor: 0
+  crystalDamage: 4
+  manaReward: 4
+  immuneToSlow: 0
+  slapResponse: 0

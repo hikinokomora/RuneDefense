@@ -79,3 +79,10 @@ MonoBehaviour:
     accent: {r: 0.6, g: 0.92, b: 1, a: 1}
     weather: {r: 0.95, g: 0.97, b: 1, a: 1}
   endless: {fileID: 0}
+  units: []
+  spells: 3
+  fusion: 1
+  dragonRaids: 1
+  forkPortal: -1
+  forkRoute:
+    waypoints: []

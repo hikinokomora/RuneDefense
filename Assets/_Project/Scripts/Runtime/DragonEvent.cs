@@ -54,6 +54,7 @@ namespace RuneDefense.Runtime
         private EnemyHealthBar _bar;
         private Vector3 _mouthLocal;
         private float _bodyHeight;
+        private Renderer _shadow;
 
         private Phase _phase;
         private float _hp;
@@ -99,6 +100,11 @@ namespace RuneDefense.Runtime
         }
         public int Arrivals { get; private set; }
 
+        private float _bonus;
+
+        /// <summary>Talent: slap damage and reward ×(1 + bonus).</summary>
+        public void SetBonus(float bonus) => _bonus = Mathf.Max(0f, bonus);
+
         private Transform Board => _runtime.BoardTransform;
         private float Scale => Board.lossyScale.x;
 
@@ -122,6 +128,8 @@ namespace RuneDefense.Runtime
             AttachWings(body);
             BuildPools();
             _dragon.gameObject.SetActive(false);
+            _shadow = ShadowFx.Create(transform, "DragonShadow", Vector3.zero, Vector2.one, new Vector2(0.25f, 0.1f), 0.4f);
+            _shadow.gameObject.SetActive(false);
 
             runtime.Context.Waves.WaveStarted += HandleWave;
         }
@@ -307,6 +315,7 @@ namespace RuneDefense.Runtime
 
             Orient(position, dt);
             Flap(dt);
+            UpdateShadow();
             if (_phase != Phase.Leaving) Volley();
         }
 
@@ -323,6 +332,23 @@ namespace RuneDefense.Runtime
             _roll = Mathf.Lerp(_roll, Mathf.Clamp(-turn * 0.25f, -35f, 35f), 1f - Mathf.Exp(-4f * dt));
             var look = Quaternion.LookRotation(forward, Board.up);
             _dragon.rotation = Quaternion.Slerp(_dragon.rotation, look * Quaternion.Euler(0f, 0f, _roll), 1f - Mathf.Exp(-8f * dt));
+        }
+
+        // The dragon's shadow sweeps over the board and the real table under it.
+        private void UpdateShadow()
+        {
+            if (_shadow == null) return;
+            var local = Board.InverseTransformPoint(_dragon.position);
+            var height = Mathf.Max(0f, local.y) * Scale;
+            var onBoard = Mathf.Abs(local.x) < 0.31f && Mathf.Abs(local.z) < 0.31f;
+            local.y = onBoard ? 0.001f : -0.0295f;
+            if (!_shadow.gameObject.activeSelf) _shadow.gameObject.SetActive(true);
+            var flatForward = Vector3.ProjectOnPlane(_dragon.forward, Board.up);
+            var rotation = flatForward.sqrMagnitude > 1e-6f ? Quaternion.LookRotation(flatForward, Board.up) : Board.rotation;
+            _shadow.transform.SetPositionAndRotation(Board.TransformPoint(local), rotation);
+            var size = (0.22f + height * 0.4f) * _settings.sizeScale * Scale / Mathf.Max(1e-4f, transform.lossyScale.x);
+            _shadow.transform.localScale = new Vector3(size * 1.4f, 1f, size);
+            ShadowFx.Set(_shadow, new Vector2(0.25f, 0.12f), Mathf.Lerp(0.5f, 0.12f, Mathf.Clamp01(height / 0.6f)));
         }
 
         private void Flap(float dt)
@@ -535,7 +561,7 @@ namespace RuneDefense.Runtime
             _nextSlap = Time.time + _settings.slapCooldownSeconds;
             _audio?.Play(AudioDirector.Sfx.Hit);
             _combat?.PlayRing(at, 0.03f * Scale, Color.white);
-            Damage(_settings.slapDamage);
+            Damage(_settings.slapDamage * (1f + _bonus));
         }
 
         /// <summary>Spell hit: the dragon's ground shadow within the radius of the point.</summary>
@@ -558,8 +584,9 @@ namespace RuneDefense.Runtime
             SetPhase(Phase.Falling);
             _bar?.Refresh(1f);
             _audio?.Play(AudioDirector.Sfx.DragonRoar);
-            _runtime.Context.Economy.Add(_settings.manaReward);
-            Debug.Log($"[Dragon] shot down, +{_settings.manaReward} mana");
+            var reward = Mathf.RoundToInt(_settings.manaReward * (1f + _bonus));
+            _runtime.Context.Economy.Add(reward);
+            Debug.Log($"[Dragon] shot down, +{reward} mana");
         }
 
         private void Explode()
@@ -583,6 +610,7 @@ namespace RuneDefense.Runtime
         {
             _phase = Phase.Idle;
             _dragon.gameObject.SetActive(false);
+            if (_shadow != null) _shadow.gameObject.SetActive(false);
         }
 
         private static Vector3 Bezier(Vector3 a, Vector3 b, Vector3 c, Vector3 d, float t)

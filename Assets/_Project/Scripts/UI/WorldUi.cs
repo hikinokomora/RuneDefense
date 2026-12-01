@@ -19,15 +19,21 @@ namespace RuneDefense.UI
         public const float Medium = 0.0095f;
         public const float Small = 0.0075f;
 
-        // Palette of the miniatures and ART_BRIEF: ivory, gold, slate, mana blue.
+        // Rune-tablet palette (ADR-021): ivory text on dark slate reads over any room in passthrough;
+        // gold for labels and keys, mana blue for information. (The parchment variant of ADR-024 read poorly.)
         public static readonly Color TextColor = new Color(0.93f, 0.88f, 0.76f);
-        public static readonly Color MutedText = new Color(0.6f, 0.65f, 0.66f);
+        public static readonly Color MutedText = new Color(0.66f, 0.7f, 0.7f);
         public static readonly Color AccentText = new Color(0.96f, 0.78f, 0.42f);
+        public static readonly Color KeyText = TextColor;
         public static readonly Color ButtonColor = new Color(0.14f, 0.2f, 0.24f);
         public static readonly Color SlateColor = new Color(0.17f, 0.22f, 0.25f);
         public static readonly Color KeyBaseColor = new Color(0.09f, 0.13f, 0.15f);
         public static readonly Color GoldColor = new Color(0.78f, 0.6f, 0.27f);
         public static readonly Color ManaGlow = new Color(0.25f, 0.76f, 0.94f);
+        /// <summary>Default plaque inlay: the glowing mana-blue rune line.</summary>
+        public static readonly Color InlayColor = ManaGlow;
+        public static readonly Color ManaInk = new Color(0.3f, 0.92f, 0.98f);
+        public static readonly Color WarningInk = new Color(1f, 0.55f, 0.45f);
 
         private const int FontSize = 64;
         private const float TabletThickness = 0.008f;
@@ -35,10 +41,25 @@ namespace RuneDefense.UI
         private const float KeyCapHeight = 0.006f;
 
         private static Font s_font;
-        private static Material s_textMaterial;
+        private static Font s_titleFont;
         private static bool s_rebuildHooked;
-        private static float s_capPerCharacterSize;
+        private static readonly Dictionary<Font, Material> s_textMaterials = new Dictionary<Font, Material>(2);
+        private static readonly Dictionary<Font, float> s_caps = new Dictionary<Font, float>(2);
         private static readonly Dictionary<string, Material> s_materials = new Dictionary<string, Material>(16);
+
+        /// <summary>Old-Slavonic display face (Ruslan Display, OFL) for titles; falls back to the body font.</summary>
+        public static Font TitleFont
+        {
+            get
+            {
+                if (s_titleFont != null) return s_titleFont;
+                s_titleFont = Resources.Load<Font>("Fonts/TitleFont");
+                if (s_titleFont == null) s_titleFont = Font;
+                return s_titleFont;
+            }
+        }
+
+        private static Font FontFor(float capHeight) => capHeight >= Title ? TitleFont : Font;
 
         public static Font Font
         {
@@ -59,6 +80,8 @@ namespace RuneDefense.UI
         {
             if (s_materials.TryGetValue(key, out var material) && material != null) return material;
             material = MaterialLibrary.Create(key, color, emission, smoothness, false);
+            // Flat tablets and board pieces: only a hint of the figures' rim light, or it glares at grazing angles.
+            material.SetColor("_RimColor", new Color(1f, 0.86f, 0.66f, 0.06f));
             s_materials[key] = material;
             return material;
         }
@@ -79,9 +102,10 @@ namespace RuneDefense.UI
             go.transform.localPosition = local;
             go.transform.localRotation = Quaternion.Euler(90f, 180f, 0f);
             var label = go.AddComponent<TextMesh>();
-            label.font = Font;
+            var font = FontFor(capHeight);
+            label.font = font;
             label.fontSize = FontSize;
-            label.characterSize = capHeight / CapPerCharacterSize();
+            label.characterSize = capHeight / CapPerCharacterSize(font);
             label.anchor = anchor;
             label.alignment = anchor == TextAnchor.MiddleLeft || anchor == TextAnchor.UpperLeft || anchor == TextAnchor.LowerLeft
                 ? TextAlignment.Left
@@ -92,16 +116,22 @@ namespace RuneDefense.UI
             label.color = color;
             label.text = text;
             var renderer = go.GetComponent<MeshRenderer>();
-            renderer.sharedMaterial = TextMaterial;
+            renderer.sharedMaterial = TextMaterialFor(font);
             renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             return label;
         }
 
-        /// <summary>Engraved shadow: dark copy offset down-right on the page and slightly behind.</summary>
+        /// <summary>
+        /// Pressed-letter effect: ink on parchment gets a pale highlight below it, light lettering on dark keys
+        /// a dark shadow; offset down-right on the page and slightly behind.
+        /// </summary>
         private static void AddShadow(TextMesh label, float capHeight)
         {
             var offset = capHeight * 0.09f;
-            var shadow = CreateText(label.transform, label.text, Vector3.zero, capHeight, label.anchor, new Color(0f, 0f, 0f, 0.6f));
+            var ink = label.color;
+            var dark = ink.r * 0.3f + ink.g * 0.59f + ink.b * 0.11f < 0.5f;
+            var shadowColor = dark ? new Color(1f, 0.97f, 0.88f, 0.55f) : new Color(0f, 0f, 0f, 0.6f);
+            var shadow = CreateText(label.transform, label.text, Vector3.zero, capHeight, label.anchor, shadowColor);
             shadow.name = "Shadow";
             shadow.transform.localRotation = Quaternion.identity;
             shadow.transform.localPosition = new Vector3(offset, -offset, 0.0004f);
@@ -134,7 +164,7 @@ namespace RuneDefense.UI
             var rim = MeshPart(cap, "Rim", UiMesh.Frame(capWidth - 0.008f, capDepth - 0.008f, chamfer * 0.55f, 0.0016f, 0.0003f),
                 Shared("UiKeyRim", GoldColor, 0.6f, 0.5f), Vector3.zero);
 
-            var label = Label(cap, text, new Vector3(0f, 0.0012f, 0f), capHeight, TextAnchor.MiddleCenter, null, true);
+            var label = Label(cap, text, new Vector3(0f, 0.0012f, 0f), capHeight, TextAnchor.MiddleCenter, KeyText, true);
 
             var button = go.AddComponent<DiegeticButton>();
             button.Configure(cap, capRenderer, rim, label, new Vector2(width * 0.5f, depth * 0.5f));
@@ -159,8 +189,8 @@ namespace RuneDefense.UI
             MeshPart(root, "Tablet", UiMesh.Slab(size.x, size.y, TabletThickness, corner, 0.003f),
                 Shared("UiSlate", SlateColor, 0f, 0.3f), new Vector3(0f, -TabletThickness, 0f));
 
-            var glowColor = glow ?? ManaGlow;
-            var glowKey = "UiGlow_" + ColorUtility.ToHtmlStringRGB(glowColor);
+            var glowColor = glow ?? InlayColor;
+            var glowKey = "UiInlay_" + ColorUtility.ToHtmlStringRGB(glowColor);
             var inset = Mathf.Min(0.012f, Mathf.Min(size.x, size.y) * 0.12f);
             MeshPart(root, "Inlay", UiMesh.Frame(size.x - inset * 2f, size.y - inset * 2f, corner * 0.6f, 0.0018f, 0.0003f),
                 Shared(glowKey, glowColor, 0.9f, 0.6f), Vector3.zero);
@@ -208,48 +238,47 @@ namespace RuneDefense.UI
         /// Depth-tested copy of the font material (RuneDefense/WorldText); the font's own GUI/Text material
         /// would draw labels through the menu and the board.
         /// </summary>
-        private static Material TextMaterial
+        private static Material TextMaterialFor(Font font)
         {
-            get
+            if (s_textMaterials.TryGetValue(font, out var cached) && cached != null) return cached;
+            var template = Resources.Load<Material>("Fonts/WorldText");
+            if (template == null) return font.material;
+            var material = new Material(template) { name = "WorldText (" + font.name + ")" };
+            material.mainTexture = font.material.mainTexture;
+            s_textMaterials[font] = material;
+            if (!s_rebuildHooked)
             {
-                if (s_textMaterial != null) return s_textMaterial;
-                var template = Resources.Load<Material>("Fonts/WorldText");
-                if (template == null) return Font.material;
-                s_textMaterial = new Material(template) { name = "WorldText (runtime)" };
-                s_textMaterial.mainTexture = Font.material.mainTexture;
-                if (!s_rebuildHooked)
+                s_rebuildHooked = true;
+                UnityEngine.Font.textureRebuilt += rebuilt =>
                 {
-                    s_rebuildHooked = true;
-                    UnityEngine.Font.textureRebuilt += font =>
-                    {
-                        if (font == s_font && s_textMaterial != null) s_textMaterial.mainTexture = font.material.mainTexture;
-                    };
-                }
-
-                return s_textMaterial;
+                    if (rebuilt != null && s_textMaterials.TryGetValue(rebuilt, out var m) && m != null) m.mainTexture = rebuilt.material.mainTexture;
+                };
             }
+
+            return material;
         }
 
-        /// <summary>Cap height of a capital letter for characterSize 1, measured once from the font.</summary>
-        private static float CapPerCharacterSize()
+        /// <summary>Cap height of a capital letter for characterSize 1, measured once per font.</summary>
+        private static float CapPerCharacterSize(Font font)
         {
-            if (s_capPerCharacterSize > 0f) return s_capPerCharacterSize;
+            if (s_caps.TryGetValue(font, out var cached) && cached > 0f) return cached;
 
             var go = new GameObject("FontProbe");
             var probe = go.AddComponent<TextMesh>();
-            probe.font = Font;
+            probe.font = font;
             probe.fontSize = FontSize;
             probe.characterSize = 1f;
             probe.anchor = TextAnchor.MiddleCenter;
             probe.text = "Н";
             var renderer = go.GetComponent<MeshRenderer>();
-            renderer.sharedMaterial = Font.material;
+            renderer.sharedMaterial = font.material;
             var height = renderer.bounds.size.y;
             ObjectUtility.Destroy(go);
 
             // Fallback: Unity maps 10 font pixels to one unit; Inter caps are ~0.73 em.
-            s_capPerCharacterSize = height > 0.0001f ? height : FontSize * 0.1f * 0.73f;
-            return s_capPerCharacterSize;
+            var cap = height > 0.0001f ? height : FontSize * 0.1f * 0.73f;
+            s_caps[font] = cap;
+            return cap;
         }
     }
 }

@@ -152,6 +152,13 @@ namespace RuneDefense.Runtime
 
             var gcRecorder = Unity.Profiling.ProfilerRecorder.StartNew(Unity.Profiling.ProfilerCategory.Memory, "GC Allocated In Frame");
             var mainRecorder = Unity.Profiling.ProfilerRecorder.StartNew(Unity.Profiling.ProfilerCategory.Internal, "Main Thread", 1);
+            // Breakdown of the frame: scripts, late scripts, rendering, waiting for the GPU (editor numbers).
+            string[] markerNames = { "Update.ScriptRunBehaviourUpdate", "PreLateUpdate.ScriptRunBehaviourLateUpdate",
+                "PostLateUpdate.FinishFrameRendering", "Gfx.WaitForPresentOnGfxThread", "PostLateUpdate.UpdateAllRenderers" };
+            var markers = new Unity.Profiling.ProfilerRecorder[markerNames.Length];
+            var markerTotals = new double[markerNames.Length];
+            for (var m = 0; m < markers.Length; m++)
+                markers[m] = Unity.Profiling.ProfilerRecorder.StartNew(Unity.Profiling.ProfilerCategory.Internal, markerNames[m], 1);
             long gcTotal = 0, gcMax = 0;
             int gcFrames = 0, frames = 0;
             double mainTotal = 0, mainMax = 0;
@@ -170,6 +177,7 @@ namespace RuneDefense.Runtime
                     if (gc > 0) gcFrames++;
                     if (gc > gcMax) gcMax = gc;
                     var ms = mainRecorder.Valid ? mainRecorder.LastValue * 1e-6 : 0;
+                    for (var m = 0; m < markers.Length; m++) if (markers[m].Valid) markerTotals[m] += markers[m].LastValue * 1e-6;
                     mainTotal += ms;
                     if (ms > mainMax) mainMax = ms;
                 }
@@ -219,6 +227,15 @@ namespace RuneDefense.Runtime
 
             Log($"PERF combatFrames={frames} gcAvg={(frames > 0 ? gcTotal / frames : 0)}B gcMax={gcMax}B " +
                 $"framesWithGc={(frames > 0 ? gcFrames * 100 / frames : 0)}% mainAvg={(frames > 0 ? mainTotal / frames : 0):0.00}ms mainMax={mainMax:0.00}ms (editor)");
+            var breakdown = new StringBuilder("PERF breakdown:");
+            for (var m = 0; m < markers.Length; m++)
+            {
+                breakdown.Append(' ').Append(markerNames[m]).Append('=')
+                    .Append(markers[m].Valid && frames > 0 ? (markerTotals[m] / frames).ToString("0.00") + "ms" : "n/a");
+                markers[m].Dispose();
+            }
+
+            Log(breakdown.ToString());
             gcRecorder.Dispose();
             mainRecorder.Dispose();
 
@@ -326,7 +343,8 @@ namespace RuneDefense.Runtime
             var value = 0f;
             foreach (var pair in _hpShare)
             {
-                var dps = pair.Key.DamageAfterArmor(hit) / interval;
+                if (pair.Key.flying && !definition.hitsFlying) continue;
+                var dps = pair.Key.DamageAfterArmor(definition.projectile ? hit * (1f - pair.Key.projectileBlock) : hit) / interval;
                 if (definition.attackKind == UnitAttackKind.AreaOfEffect)
                     dps *= pair.Key.maxHealth < 60f ? 2.5f : pair.Key.maxHealth < 100f ? 1.5f : 1f;
                 else if (definition.attackKind == UnitAttackKind.SplashAtTarget || definition.attackKind == UnitAttackKind.Meteor)

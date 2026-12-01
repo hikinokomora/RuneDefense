@@ -46,7 +46,27 @@ namespace RuneDefense.Gameplay.Core
                 routeLengths[i] = route.Length;
             }
 
-            return new RouteSet(routes);
+            // Fork route of one portal (lever) and straight flight lines for flying enemies.
+            PathRoute[] forks = new PathRoute[count];
+            if (level.HasFork && level.forkPortal < count)
+            {
+                Vector2Int[] waypoints = level.forkRoute.waypoints;
+                Vector3[] worldPoints = new Vector3[waypoints.Length];
+                for (int w = 0; w < waypoints.Length; w++) worldPoints[w] = grid.CellToWorld(waypoints[w]);
+                forks[level.forkPortal] = new PathRoute(worldPoints);
+            }
+
+            PathRoute[] flights = new PathRoute[count];
+            Vector3 lift = Vector3.up * (grid.CellSize * 0.6f);
+            for (int i = 0; i < count; i++)
+            {
+                if (level.portalCells == null || i >= level.portalCells.Length) continue;
+                Vector3 start = grid.CellToWorld(level.portalCells[i]);
+                Vector3 end = grid.CellToWorld(level.CenterCell);
+                flights[i] = new PathRoute(new[] { start, start + lift, Vector3.Lerp(start, end, 0.5f) + lift * 1.3f, end + lift * 0.5f });
+            }
+
+            return new RouteSet(routes, forks, flights);
         }
 
         /// <summary>Copies the grid waypoint indices of a route; build-time only helper for debug lines.</summary>
