@@ -61,3 +61,4 @@
 | 7 | Анимация удара по кристаллу | done | `CrystalView`: отдача, качание, осколки, взрыв; `show13_L0_eye_crystal1.png` | - |
 | 7 | Свет: тёплое солнце, trilight ambient, световые пятна `RuneDefense/Glow` | done (редактор) | факелы, кристалл, порталы, удары (`show10_L0_eye_impact0.png`) | стоимость на Quest не замерена |
 | 7 | Баланс после новых юнитов | partial | `smart10`: L1 победа 70 HP, L2 победа 77 HP, L3 поражение (бот берёт одних арбалетчиков); `classic10_L2`: L3 победа 55 HP старыми юнитами; `lazy10_L0`: поражение; арбалетчик 55/34/1.8 → 60/32/2.0 после `smart7` | бот завышает дальнобойных; живой плейтест |
+| 7 | Индикация «можно улучшить» (`UpgradeHints`) | done | `desktop_input.log`: `upgrade chevron over the archer`, `carried archer highlights the archer as merge target`; `eye_upgrade_idle.png`, `eye_upgrade_target.png` | - |

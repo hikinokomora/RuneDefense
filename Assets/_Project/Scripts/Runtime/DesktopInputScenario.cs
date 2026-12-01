@@ -154,7 +154,16 @@ namespace RuneDefense.Runtime
             // 5. Merge: a second archer from the shelf onto the first one.
             var placed = (Gameplay.Combat.Unit)GetOccupant(runtime, cell);
             var mana2 = runtime.Context.Economy.Mana;
-            yield return Drag(shelfArcher.transform.position + runtime.BoardTransform.up * 0.03f, cellWorld);
+            var upgrades = FindAnyObjectByType<UpgradeHints>();
+            yield return new WaitForSecondsRealtime(0.35f);
+            Check($"upgrade chevron over the archer ({mana2} mana)", upgrades != null && upgrades.ShowsUpgrade(placed));
+            yield return MoveMouse(shelfArcher.transform.position + runtime.BoardTransform.up * 0.03f, 2);
+            yield return Press(true);
+            yield return MoveMouse(Vector3.Lerp(shelfArcher.transform.position, cellWorld, 0.5f) + runtime.BoardTransform.up * 0.05f, 3);
+            Check("carried archer highlights the archer as merge target", upgrades != null && upgrades.ShowsTarget(placed));
+            EyeCapture.Capture(runtime.BoardTransform, ScenarioRunner.OutputFolder + "/eye_upgrade_target.png");
+            yield return MoveMouse(cellWorld, 4);
+            yield return Press(false);
             Check($"shelf drop on same unit merges (level {placed.Level})", placed.Level == 2 &&
                 runtime.UnitCount == units1 && runtime.Context.Economy.Mana == mana2 - archer.manaCost);
 
@@ -180,6 +189,9 @@ namespace RuneDefense.Runtime
                 var hybrid = fusion.Find(archer, shelfFire.Definition);
                 runtime.Context.Economy.Add(shelfFire.Definition.manaCost);
                 var level = placed.Level;
+                yield return new WaitForSecondsRealtime(0.35f);
+                Check("chevron stays over the level 2 archer", upgrades != null && upgrades.ShowsUpgrade(placed));
+                EyeCapture.Capture(runtime.BoardTransform, ScenarioRunner.OutputFolder + "/eye_upgrade_idle.png");
                 yield return Drag(shelfFire.transform.position + runtime.BoardTransform.up * 0.03f, targetWorld);
                 var fused = GetOccupant(runtime, target) as Gameplay.Combat.Unit;
                 Check($"fire totem on archer fuses into {(hybrid != null ? hybrid.name : "?")}",

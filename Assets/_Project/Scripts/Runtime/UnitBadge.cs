@@ -9,11 +9,15 @@ namespace RuneDefense.Runtime
         private Transform[] _gems;
         private Transform _root;
 
+        /// <summary>Local height of the model top (other markers stack above the badge).</summary>
+        public float Top { get; private set; } = 0.05f;
+
         private void Awake()
         {
             var top = 0.05f;
             foreach (var renderer in GetComponentsInChildren<Renderer>(true))
                 top = Mathf.Max(top, transform.InverseTransformPoint(renderer.bounds.max).y);
+            Top = top;
 
             _root = new GameObject("LevelBadge").transform;
             _root.SetParent(transform, false);

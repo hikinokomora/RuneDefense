@@ -169,6 +169,10 @@ namespace RuneDefense.Editor
             var shelfItems = BuildShelf(board.transform, LoadUnits());
             SetRefArray(handPlacer, "shelfItems", shelfItems);
 
+            var upgradeHints = summon.AddComponent<UpgradeHints>();
+            SetRef(upgradeHints, "runtime", runtime);
+            SetRef(upgradeHints, "placer", handPlacer);
+
             var runeGesture = summon.AddComponent<RuneSummonGesture>();
             SetRef(runeGesture, "hand", rightHand.hand);
             SetRef(runeGesture, "skeleton", rightHand.skeleton);

@@ -100,6 +100,8 @@ namespace RuneDefense.Runtime
 
         public FusionBook Fusion => fusion;
         public int UnitCount => _units.Count;
+        /// <summary>Placed defenders (read-only view for presentation).</summary>
+        public IReadOnlyList<Unit> Units => _units;
         public bool CanInteract => Context != null && State == Flow.Playing;
 
         /// <summary>Scripted verification: allows locked levels and never writes progress.</summary>
