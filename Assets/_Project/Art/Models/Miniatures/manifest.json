@@ -108,5 +108,49 @@
     "rig": false,
     "license": "Project-owned original geometry",
     "status": "Pending Unity validation"
+  },
+  {
+    "name": "Spearman",
+    "triangles": 610,
+    "vertices": 349,
+    "height_m": 0.072,
+    "materials": 1,
+    "source": "Original procedural Blender authoring",
+    "rig": false,
+    "license": "Project-owned original geometry",
+    "status": "Pending Unity validation"
+  },
+  {
+    "name": "Crossbowman",
+    "triangles": 616,
+    "vertices": 352,
+    "height_m": 0.068,
+    "materials": 1,
+    "source": "Original procedural Blender authoring",
+    "rig": false,
+    "license": "Project-owned original geometry",
+    "status": "Pending Unity validation"
+  },
+  {
+    "name": "Catapult",
+    "triangles": 568,
+    "vertices": 324,
+    "height_m": 0.066,
+    "materials": 1,
+    "source": "Original procedural Blender authoring",
+    "rig": false,
+    "license": "Project-owned original geometry",
+    "status": "Pending Unity validation"
+  },
+  {
+    "name": "Mage",
+    "triangles": 536,
+    "vertices": 306,
+    "height_m": 0.08,
+    "materials": 1,
+    "source": "Original procedural Blender authoring",
+    "rig": false,
+    "license": "Project-owned original geometry",
+    "status": "Pending Unity validation"
   }
 ]

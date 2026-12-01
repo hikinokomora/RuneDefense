@@ -18,5 +18,8 @@ namespace RuneDefense.Gameplay.Combat
 
         /// <summary>Called when a unit must go back to the pool (merge). Handler despawns it.</summary>
         public Action<Unit> OnReleased;
+
+        /// <summary>Called when a delayed area attack (meteor) lands, with the impact point.</summary>
+        public Action<Unit, Vector3> OnImpact;
     }
 }

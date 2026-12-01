@@ -57,6 +57,21 @@ namespace RuneDefense.Editor
             var frost = CreateUnit("FrostSpirit");
             var fire = CreateUnit("FireTotem");
             var golem = CreateUnit("StoneGolem");
+            var spearman = CreateUnit("Spearman");
+            var crossbowman = CreateUnit("Crossbowman");
+            var catapult = CreateUnit("Catapult");
+            var mage = CreateUnit("Mage");
+
+            // Fusion hybrids reuse a parent model with their own tinted, faintly glowing material.
+            var fireArcherTint = new Color(1.25f, 0.62f, 0.38f);
+            var frostArcherTint = new Color(0.62f, 0.92f, 1.3f);
+            var magmaTint = new Color(1.3f, 0.5f, 0.32f);
+            var archmageTint = new Color(1.15f, 0.7f, 1.3f);
+            var fireArcher = CreateUnit("FireArcher", "Archer", fireArcherTint);
+            var frostArcher = CreateUnit("FrostArcher", "Archer", frostArcherTint);
+            var magmaGolem = CreateUnit("MagmaGolem", "StoneGolem", magmaTint);
+            var archmage = CreateUnit("Archmage", "Mage", archmageTint);
+            EnsureGlowMaterial();
 
             CreateCrystal();
             var portal = MiniatureAssets.Create("Portal");
@@ -71,15 +86,43 @@ namespace RuneDefense.Editor
             var wraithDef = CreateEnemyDefinition("Wraith", "Призрак", wraith, 70f, 0.95f, 8, 7, true, SlapResponse.FinishWounded, 0f);
             var trollDef = CreateEnemyDefinition("Troll", "Тролль", troll, 1000f, 0.33f, 30, 60, false, SlapResponse.Chip, 10f);
 
-            // Units: cost, damage per hit/tick, range in cells, interval, kind, aoe radius (unused), slow factor.
+            // Units: cost, damage per hit/tick, range in cells, interval, kind, splash radius in cells, slow factor.
+            // Ranges span 1.2 (spear: adjacent road only, diagonal is 1.41) to 3.2 cells (catapult), see ADR-022.
             var archerDef = CreateUnitDefinition("Archer", "Лучник", archer, 35, 10f, 1.5f, 0.8f,
-                UnitAttackKind.SingleTarget, 0f, 0f);
+                UnitAttackKind.SingleTarget, 0f, 0f, UnitFx.Arrow);
             var frostDef = CreateUnitDefinition("FrostSpirit", "Ледяной дух", frost, 40, 0f, 1.5f, 0.5f,
-                UnitAttackKind.SlowAura, 0f, 0.4f);
+                UnitAttackKind.SlowAura, 0f, 0.4f, UnitFx.Frost);
             var fireDef = CreateUnitDefinition("FireTotem", "Огненный тотем", fire, 50, 6f, 1.3f, 0.5f,
-                UnitAttackKind.AreaOfEffect, 0f, 0f);
+                UnitAttackKind.AreaOfEffect, 0f, 0f, UnitFx.Fire);
             var golemDef = CreateUnitDefinition("StoneGolem", "Каменный голем", golem, 70, 55f, 1.4f, 1.5f,
-                UnitAttackKind.SingleTarget, 0f, 0f);
+                UnitAttackKind.SingleTarget, 0f, 0f, UnitFx.Slam);
+            // smart9: 9 per 0.55 s (0.65 DPS per mana) made the bot spam spears; now 11.4 DPS for 25.
+            CreateUnitDefinition("Spearman", "Копейщик", spearman, 25, 8f, 1.2f, 0.7f,
+                UnitAttackKind.SingleTarget, 0f, 0f, UnitFx.Thrust);
+            // smart7: 55 mana / 34 per 1.8 s won every map with crossbows alone; trimmed to 16 DPS for 60.
+            CreateUnitDefinition("Crossbowman", "Арбалетчик", crossbowman, 60, 32f, 2.6f, 2.0f,
+                UnitAttackKind.SingleTarget, 0f, 0f, UnitFx.Bolt);
+            CreateUnitDefinition("Catapult", "Катапульта", catapult, 90, 26f, 3.2f, 3f,
+                UnitAttackKind.SplashAtTarget, 0.75f, 0f, UnitFx.Boulder, 0.6f);
+            var mageDef = CreateUnitDefinition("Mage", "Маг", mage, 100, 48f, 2.4f, 4.5f,
+                UnitAttackKind.Meteor, 0.95f, 0f, UnitFx.Meteor, 0.9f);
+
+            // Hybrids: not on the shelf, cost is only used for display (sum of the parents).
+            var fireArcherDef = CreateUnitDefinition("FireArcher", "Огненный лучник", fireArcher, 85, 14f, 1.6f, 0.8f,
+                UnitAttackKind.SplashAtTarget, 0.45f, 0f, UnitFx.FireArrow, 0f, fireArcherTint);
+            var frostArcherDef = CreateUnitDefinition("FrostArcher", "Ледяной стрелок", frostArcher, 75, 12f, 1.8f, 0.75f,
+                UnitAttackKind.SingleTarget, 0f, 0.35f, UnitFx.FrostArrow, 0f, frostArcherTint);
+            var magmaDef = CreateUnitDefinition("MagmaGolem", "Магмовый голем", magmaGolem, 120, 24f, 1.4f, 1.1f,
+                UnitAttackKind.AreaOfEffect, 0f, 0f, UnitFx.Fire, 0f, magmaTint);
+            var archmageDef = CreateUnitDefinition("Archmage", "Архимаг", archmage, 150, 85f, 2.8f, 4f,
+                UnitAttackKind.Meteor, 1.15f, 0f, UnitFx.Meteor, 0.8f, archmageTint);
+            CreateFusionBook(new[]
+            {
+                (archerDef, fireDef, fireArcherDef),
+                (archerDef, frostDef, frostArcherDef),
+                (golemDef, fireDef, magmaDef),
+                (mageDef, fireDef, archmageDef)
+            });
 
             var slap = CreateSlapSettings();
 
@@ -187,7 +230,7 @@ namespace RuneDefense.Editor
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
 
-            Debug.Log($"[Content] generated: 4 enemies, 4 units, 3 campaign levels, endless, slap cost {slap.manaCost}, level '{level.name}'");
+            Debug.Log($"[Content] generated: 4 enemies, 8 units + 4 hybrids, 3 campaign levels, endless, slap cost {slap.manaCost}, level '{level.name}'");
             if (Application.isBatchMode) EditorApplication.Exit(0);
         }
 
@@ -410,9 +453,9 @@ namespace RuneDefense.Editor
             return prefab;
         }
 
-        private static GameObject CreateUnit(string name)
+        private static GameObject CreateUnit(string name, string model = null, Color? tint = null)
         {
-            var go = MiniatureAssets.Create(name);
+            var go = MiniatureAssets.Create(name, model ?? name, tint);
             go.name = name;
             go.AddComponent<Unit>();
             go.AddComponent<UnitBadge>();
@@ -462,7 +505,7 @@ namespace RuneDefense.Editor
 
         private static UnitDefinition CreateUnitDefinition(string assetName, string displayNameRu, GameObject prefab,
             int manaCost, float damage, float rangeCells, float interval, UnitAttackKind kind,
-            float aoeRadiusCells, float slowFactor)
+            float aoeRadiusCells, float slowFactor, UnitFx fx, float castDelay = 0f, Color? hybridTint = null)
         {
             var path = $"{DataFolder}/Units/{assetName}.asset";
             var asset = AssetDatabase.LoadAssetAtPath<UnitDefinition>(path);
@@ -481,9 +524,48 @@ namespace RuneDefense.Editor
             asset.attackKind = kind;
             asset.aoeRadiusCells = aoeRadiusCells;
             asset.slowFactor = slowFactor;
+            asset.fx = fx;
+            asset.castDelaySeconds = castDelay;
+            asset.onShelf = !hybridTint.HasValue;
+            asset.tint = hybridTint ?? Color.white;
 
             EditorUtility.SetDirty(asset);
             return asset;
+        }
+
+        private static void CreateFusionBook((UnitDefinition first, UnitDefinition second, UnitDefinition result)[] recipes)
+        {
+            var path = $"{DataFolder}/FusionBook.asset";
+            var asset = AssetDatabase.LoadAssetAtPath<FusionBook>(path);
+            if (asset == null)
+            {
+                asset = ScriptableObject.CreateInstance<FusionBook>();
+                AssetDatabase.CreateAsset(asset, path);
+            }
+
+            asset.recipes = new List<FusionBook.Recipe>(recipes.Length);
+            foreach (var (first, second, result) in recipes)
+                asset.recipes.Add(new FusionBook.Recipe { first = first, second = second, result = result });
+            EditorUtility.SetDirty(asset);
+        }
+
+        /// <summary>Resources material for light pools, so the additive glow shader ships in the build.</summary>
+        private static void EnsureGlowMaterial()
+        {
+            const string path = "Assets/Resources/Fx/Glow.mat";
+            var shader = Shader.Find("RuneDefense/Glow");
+            if (shader == null) throw new InvalidOperationException("Shader RuneDefense/Glow is missing");
+            if (!AssetDatabase.IsValidFolder("Assets/Resources/Fx")) AssetDatabase.CreateFolder("Assets/Resources", "Fx");
+            var material = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (material == null)
+            {
+                material = new Material(shader) { name = "Glow" };
+                AssetDatabase.CreateAsset(material, path);
+            }
+
+            material.shader = shader;
+            material.enableInstancing = true;
+            EditorUtility.SetDirty(material);
         }
 
         private static LevelConfig CreateLevel(List<WaveDefinition> waves, string assetName, string displayName,

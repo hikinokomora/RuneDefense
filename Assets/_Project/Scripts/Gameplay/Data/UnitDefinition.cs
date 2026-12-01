@@ -38,9 +38,23 @@ namespace RuneDefense.Gameplay.Data
         [Min(0f)]
         public float aoeRadiusCells = 1f;
 
-        [Tooltip("Speed reduction applied to enemies, 0.45 means -45% speed; only used by SlowAura.")]
+        [Tooltip("Speed reduction applied to enemies, 0.45 means -45% speed. SlowAura: aura strength; " +
+                 "single-target kinds: slow applied on every hit (0 = none).")]
         [Range(0f, 1f)]
         public float slowFactor = 0.45f;
+
+        [Tooltip("Meteor only: seconds between the cast and the impact.")]
+        [Min(0f)]
+        public float castDelaySeconds;
+
+        [Tooltip("Attack visual and sound.")]
+        public UnitFx fx = UnitFx.Arrow;
+
+        [Tooltip("Colour multiplied over the model (hybrids glow in their element); white = none.")]
+        public Color tint = Color.white;
+
+        [Tooltip("Shown on the shelf; hybrids exist only through fusion.")]
+        public bool onShelf = true;
 
         /// <summary>Clamps inspector values so bad assets cannot break combat math.</summary>
         private void OnValidate()

@@ -25,7 +25,11 @@ namespace RuneDefense.Runtime
             Cheapest,
             Mixed,
             Smart,
-            ArchersOnly
+            ArchersOnly,
+            /// <summary>Smart choices among the long/short-range newcomers only; captures meteors, impacts, crystal hits.</summary>
+            Showcase,
+            /// <summary>Smart bot limited to the original four defenders (regression check of the old balance).</summary>
+            Classic
         }
 
         public static ScenarioRunner Active { get; private set; }
@@ -139,6 +143,13 @@ namespace RuneDefense.Runtime
             var cursor = 0;
             runtime.BeginWaves();
 
+            var combatFx = runtime.GetComponent<CombatFx>();
+            int meteorShots = 0, meteorHitShots = 0, impactShots = 0, crystalShots = 0;
+            var lastEventShot = -10f;
+            var crystalHit = false;
+            if (BotKind == Bot.Showcase && runtime.Context.Crystal != null)
+                runtime.Context.Crystal.HealthChanged += (hp, max) => crystalHit = true;
+
             var gcRecorder = Unity.Profiling.ProfilerRecorder.StartNew(Unity.Profiling.ProfilerCategory.Memory, "GC Allocated In Frame");
             var mainRecorder = Unity.Profiling.ProfilerRecorder.StartNew(Unity.Profiling.ProfilerCategory.Internal, "Main Thread", 1);
             long gcTotal = 0, gcMax = 0;
@@ -182,6 +193,22 @@ namespace RuneDefense.Runtime
                         $"hp={c.Crystal.Hp} mana={c.Economy.Mana} enemies={c.Registry.ActiveCount} units={placed}");
                 }
 
+                if (BotKind == Bot.Showcase && combatFx != null && gameTime - lastEventShot > 6f)
+                {
+                    string tag = null;
+                    if (meteorShots < 2 && combatFx.MeteorsInFlight > 0) tag = "meteor" + meteorShots++;
+                    else if (meteorHitShots < 2 && Time.time - combatFx.LastMeteorImpactTime < 0.04f) tag = "meteorhit" + meteorHitShots++;
+                    else if (impactShots < 2 && Time.time - combatFx.LastImpactTime < 0.04f) tag = "impact" + impactShots++;
+                    else if (crystalShots < 2 && crystalHit) tag = "crystal" + crystalShots++;
+                    if (tag != null)
+                    {
+                        lastEventShot = gameTime;
+                        EyeCapture.Capture(runtime.BoardTransform, $"{OutputFolder}/{RunName}_eye_{tag}.png");
+                    }
+                }
+
+                crystalHit = false;
+
                 if (shot < CaptureTimes.Length && gameTime >= CaptureTimes[shot])
                 {
                     Capture(camera, $"t{CaptureTimes[shot]:0}");
@@ -213,7 +240,16 @@ namespace RuneDefense.Runtime
         private readonly System.Collections.Generic.Dictionary<string, int> _placedByType = new System.Collections.Generic.Dictionary<string, int>();
         private int _merges;
 
-        private int Coverage(GameRuntime runtime, Vector2Int cell, float rangeCells)
+        /// <summary>
+        /// Road samples within range, with diminishing returns (^0.8): a single-target unit cannot use all of a
+        /// long road at once, so pure coverage overrated the 2.6-cell crossbow (smart8 lost L3 at wave 3).
+        /// </summary>
+        private float Coverage(GameRuntime runtime, Vector2Int cell, float rangeCells)
+        {
+            return Mathf.Pow(RoadSamples(runtime, cell, rangeCells), 0.8f);
+        }
+
+        private int RoadSamples(GameRuntime runtime, Vector2Int cell, float rangeCells)
         {
             var key = ((long)(cell.x * 16 + cell.y) << 20) | (long)(rangeCells * 1000f);
             if (_coverage.TryGetValue(key, out var value)) return value;
@@ -288,16 +324,21 @@ namespace RuneDefense.Runtime
                 var dps = pair.Key.DamageAfterArmor(hit) / interval;
                 if (definition.attackKind == UnitAttackKind.AreaOfEffect)
                     dps *= pair.Key.maxHealth < 60f ? 2.5f : pair.Key.maxHealth < 100f ? 1.5f : 1f;
+                else if (definition.attackKind == UnitAttackKind.SplashAtTarget || definition.attackKind == UnitAttackKind.Meteor)
+                    dps *= pair.Key.maxHealth < 60f ? 2f : pair.Key.maxHealth < 100f ? 1.4f : 1f;
                 else if (hit > pair.Key.maxHealth) dps *= pair.Key.maxHealth / hit; // overkill
                 value += pair.Value * dps;
             }
 
+            // The showcase must actually field the siege units it is there to film.
+            if (BotKind == Bot.Showcase && definition.fx == UnitFx.Boulder) value *= 2.5f;
+            if (BotKind == Bot.Showcase && definition.fx == UnitFx.Meteor) value *= 6f;
             return value;
         }
 
         private bool SmartStep(GameRuntime runtime)
         {
-            var defs = runtime.Definitions;
+            var defs = runtime.ShelfDefinitions;
             var mana = runtime.Context.Economy.Mana;
             var grid = runtime.Grid;
             var cells = grid.PlaceableCells;
@@ -310,8 +351,11 @@ namespace RuneDefense.Runtime
             {
                 var def = defs[d];
                 if (def == null) continue;
-                if (BotKind == Bot.ArchersOnly && def.attackKind != UnitAttackKind.SingleTarget) continue;
-                if (BotKind == Bot.ArchersOnly && def.damage > 30f) continue;
+                if (BotKind == Bot.ArchersOnly && def.fx != UnitFx.Arrow) continue;
+                if (BotKind == Bot.Classic && def.fx != UnitFx.Arrow && def.fx != UnitFx.Frost && def.fx != UnitFx.Fire &&
+                    def.fx != UnitFx.Slam) continue;
+                if (BotKind == Bot.Showcase && def.fx != UnitFx.Thrust && def.fx != UnitFx.Bolt && def.fx != UnitFx.Boulder &&
+                    def.fx != UnitFx.Meteor) continue;
                 var weight = RoleWeight(def, 1);
                 for (var i = 0; i < cells.Count; i++)
                 {
@@ -379,8 +423,9 @@ namespace RuneDefense.Runtime
 
         private bool BuildStep(GameRuntime runtime, ref int cursor)
         {
-            if (BotKind == Bot.Smart || BotKind == Bot.ArchersOnly) return SmartStep(runtime);
-            var defs = runtime.Definitions;
+            if (BotKind == Bot.Smart || BotKind == Bot.ArchersOnly || BotKind == Bot.Showcase || BotKind == Bot.Classic)
+                return SmartStep(runtime);
+            var defs = runtime.ShelfDefinitions;
             var mana = runtime.Context.Economy.Mana;
             UnitDefinition chosen = null;
 

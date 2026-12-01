@@ -240,8 +240,81 @@ def portal():
     box('Magic',(0,.04,.43),(.40,.018,.65),12,bevel=0)
     for z in (.23,.39,.55,.70): box('Magic_cut',(0,.025,z),(.31,.005,.016),13,rot=(0,.3,0),bevel=0)
 
+def spearman():
+    base(11); boots(.11)
+    rings('Red_tunic',[(.27,.19,.14,0,0),(.50,.16,.12,0,0),(.62,.21,.15,0,0)],11)
+    box('Chest_plate',(0,-.10,.52),(.30,.10,.22),14,bevel=.12)
+    box('Belt',(0,-.01,.38),(.35,.27,.05),4)
+    ico('Head',(0,-.01,.76),(.17,.15,.17),7)
+    rings('Helmet',[(.78,.19,.17,0,0),(.90,.17,.15,0,0),(.98,.04,.04,0,0)],14,n=8)
+    box('Nose_guard',(0,-.18,.78),(.035,.03,.13),14,bevel=0)
+    eyes(.79,.065,-.15,0)
+    rod('Plume',(0,.0,.97),(0,.06,1.08),.03,11,r2=.01,n=4)
+    for s in (-1,1): rod('Arm',(s*.18,0,.56),(s*.27,-.12,.44),.075,11)
+    ico('Hand',(.27,-.13,.44),(.06,.055,.06),7)
+    bpy.ops.mesh.primitive_cylinder_add(vertices=8,radius=.21,depth=.05,location=(-.30,-.13,.47),rotation=(math.pi/2,0,0))
+    finish(bpy.context.object,'Round_shield',5)
+    ico('Shield_boss',(-.30,-.17,.47),(.06,.03,.06),3)
+    rod('Spear_shaft',(.28,-.13,.12),(.30,-.22,1.10),.022,5)
+    rod('Spear_head',(.30,-.22,1.10),(.305,-.235,1.24),.05,14,r2=0,n=4)
+
+def crossbowman():
+    base(15); boots(.11)
+    rings('Gambeson',[(.27,.20,.15,0,0),(.52,.17,.13,0,0),(.63,.22,.16,0,0)],15)
+    box('Leather_vest',(0,-.03,.50),(.34,.24,.24),4,bevel=.12)
+    box('Belt',(0,-.01,.38),(.36,.27,.05),4)
+    ico('Head',(0,-.01,.76),(.17,.15,.17),7)
+    eyes(.78,.065,-.15,0)
+    bpy.ops.mesh.primitive_cylinder_add(vertices=8,radius=.27,depth=.03,location=(0,0,.86))
+    finish(bpy.context.object,'Hat_brim',14)
+    rings('Kettle_hat',[(.86,.17,.16,0,0),(.98,.15,.14,0,0),(1.03,.06,.06,0,0)],14,n=8)
+    for s in (-1,1): rod('Arm',(s*.18,0,.56),(s*.10,-.24,.55),.075,15)
+    rod('Stock',(0,-.06,.55),(0,-.44,.57),.04,5,n=6)
+    rod('Prod_left',(0,-.42,.57),(-.27,-.37,.58),.025,14,n=5)
+    rod('Prod_right',(0,-.42,.57),(.27,-.37,.58),.025,14,n=5)
+    rod('String',(-.27,-.37,.58),(.27,-.37,.58),.007,2,n=4)
+    rod('Bolt',(0,-.22,.60),(0,-.50,.60),.012,3,n=4)
+    rod('Bolt_case',(.16,.16,.36),(.18,.18,.62),.07,4)
+
+def catapult():
+    for s in (-1,1):
+        box('Side_beam',(s*.24,0,.20),(.08,.82,.08),5,bevel=.15)
+        rod('Upright',(s*.24,.05,.20),(s*.24,.05,.62),.045,5,n=6)
+        for y in (-.30,.30):
+            bpy.ops.mesh.primitive_cylinder_add(vertices=8,radius=.13,depth=.06,location=(s*.32,y,.13),rotation=(0,math.pi/2,0))
+            finish(bpy.context.object,'Wheel',4)
+            ico('Hub',(s*.36,y,.13),(.04,.04,.04),14)
+    box('Cross_beam',(0,-.33,.22),(.56,.08,.07),5)
+    box('Back_beam',(0,.33,.22),(.56,.08,.07),5)
+    rod('Axle',(-.26,.05,.55),(.26,.05,.55),.04,14,n=6)
+    rod('Throwing_arm',(0,.30,.30),(0,-.38,.92),.045,4,n=6)
+    rings('Bucket',[(.88,.07,.07,0,-.40),(.97,.13,.13,0,-.42),(1.00,.13,.13,0,-.42)],5,n=8)
+    ico('Stone_ball',(0,-.42,1.06),(.11,.11,.11),1)
+    box('Counterweight',(0,.33,.36),(.24,.16,.18),14,bevel=.14)
+    box('Rune_plate',(0,-.38,.22),(.12,.02,.06),8,bevel=0)
+
+def mage():
+    base(12)
+    rings('Robe',[(.08,.24,.20,0,0),(.40,.17,.14,0,0),(.62,.20,.16,0,0)],12,n=8)
+    rings('Robe_trim',[(.08,.245,.205,0,0),(.13,.245,.205,0,0)],3,n=8)
+    box('Belt',(0,-.01,.42),(.34,.26,.05),3)
+    ico('Head',(0,-.01,.74),(.15,.14,.15),7)
+    eyes(.77,.06,-.14,0)
+    rings('Beard',[(.72,.11,.06,0,-.10),(.60,.08,.05,0,-.13),(.48,0,0,0,-.12)],2,n=6)
+    bpy.ops.mesh.primitive_cylinder_add(vertices=8,radius=.27,depth=.03,location=(0,0,.86))
+    finish(bpy.context.object,'Hat_brim',12)
+    rings('Wizard_hat',[(.86,.17,.17,0,0),(1.02,.11,.11,0,.03),(1.18,.05,.05,.04,.06),(1.30,0,0,.09,.08)],12,n=6)
+    ico('Hat_star',(0,-.16,.94),(.04,.015,.04),3)
+    for s in (-1,1): rod('Sleeve',(s*.17,0,.60),(s*.28,-.10,.48),.085,12,r2=.06)
+    ico('Hand',(.28,-.12,.47),(.055,.05,.055),7)
+    rod('Staff',(.30,-.12,.10),(.31,-.13,1.02),.02,5)
+    rod('Staff_claw',(.31,-.13,1.00),(.31,-.13,1.08),.05,3,r2=.07,n=5)
+    ico('Fire_orb',(.31,-.13,1.12),(.075,.075,.075),10,sub=2)
+    ico('Spell_glow',(-.28,-.12,.50),(.05,.05,.05),10)
+
 BUILDERS=[('Archer',archer,.067),('FrostSpirit',frost,.073),('FireTotem',fire,.075),('StoneGolem',golem,.078),
-          ('Goblin',goblin,.052),('Orc',orc,.067),('Wraith',wraith,.069),('Troll',troll,.095),('Crystal',crystal,.095),('Portal',portal,.10)]
+          ('Goblin',goblin,.052),('Orc',orc,.067),('Wraith',wraith,.069),('Troll',troll,.095),('Crystal',crystal,.095),('Portal',portal,.10),
+          ('Spearman',spearman,.072),('Crossbowman',crossbowman,.068),('Catapult',catapult,.066),('Mage',mage,.08)]
 models=[]; report=[]
 for name,builder,height in BUILDERS:
     parts=[]; builder()
@@ -276,8 +349,8 @@ floor.data.materials.append(floor_mat)
 sc=bpy.context.scene; sc.render.engine='BLENDER_EEVEE'
 sc.world.color=(.25,.25,.25)
 bpy.ops.object.camera_add(location=(.21,-.55,.48)); cam=bpy.context.object
-target=Vector((0,.07,.035)); cam.rotation_euler=(target-cam.location).to_track_quat('-Z','Y').to_euler()
-cam.data.type='ORTHO'; cam.data.ortho_scale=.61; sc.camera=cam
+target=Vector((0,.14,.035)); cam.rotation_euler=(target-cam.location).to_track_quat('-Z','Y').to_euler()
+cam.data.type='ORTHO'; cam.data.ortho_scale=.78; sc.camera=cam
 for pos,power,size in [((-.2,-.25,.5),18,.3),((.3,.2,.4),24,.25)]:
     bpy.ops.object.light_add(type='AREA',location=pos); light=bpy.context.object
     light.data.energy=power; light.data.shape='DISK'; light.data.size=size

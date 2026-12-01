@@ -22,3 +22,7 @@ MonoBehaviour:
   attackKind: 1
   aoeRadiusCells: 0
   slowFactor: 0
+  castDelaySeconds: 0
+  fx: 7
+  tint: {r: 1, g: 1, b: 1, a: 1}
+  onShelf: 1

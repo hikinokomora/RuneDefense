@@ -160,9 +160,11 @@ namespace RuneDefense.UI
                 var item = shelf[i];
                 if (item == null || item.Definition == null) continue;
                 var local = transform.InverseTransformPoint(item.transform.position);
-                // Small tablet lying on the shelf plank in front of the figurine.
+                // Small tablet lying on the shelf plank in front of the figurine; neighbours alternate
+                // between two lines because the tags are wider than the figurine spacing.
+                var row = i % 2 == 0 ? 0.062f : 0.112f;
                 var tag = WorldUi.Plaque(transform, "Tag_" + item.Definition.name,
-                    new Vector3(local.x, ShelfTagY, local.z + 0.062f), new Vector2(0.128f, 0.046f), 18f, WorldUi.GoldColor);
+                    new Vector3(local.x, ShelfTagY, local.z + row), new Vector2(0.128f, 0.046f), 18f, WorldUi.GoldColor);
                 WorldUi.Label(tag, item.Definition.displayNameRu, new Vector3(0f, 0.001f, -0.009f), WorldUi.Small);
                 _prices[i] = WorldUi.Label(tag, NumberText.Get(item.Definition.manaCost) + " маны",
                     new Vector3(0f, 0.001f, 0.01f), WorldUi.Small, TextAnchor.MiddleCenter, WorldUi.AccentText);

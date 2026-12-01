@@ -30,7 +30,8 @@ namespace RuneDefense.Runtime
             None,
             Place,
             Merge,
-            Move
+            Move,
+            Fuse
         }
 
         [Header("Content")]
@@ -39,6 +40,8 @@ namespace RuneDefense.Runtime
         [SerializeField] private Crystal crystalPrefab;
         [SerializeField] private Transform crystalSpawn;
         [SerializeField] private UnitDefinition[] units = new UnitDefinition[4];
+        [Tooltip("Hybrid recipes: a defender dropped on a different one of a listed pair fuses with it.")]
+        [SerializeField] private FusionBook fusion;
 
         [Header("MR placement gate")]
         [SerializeField] private RuneDefense.MR.SurfacePlacer placer;
@@ -57,6 +60,8 @@ namespace RuneDefense.Runtime
         public event Action<string> Notice;
         public event Action<Unit> UnitPlaced;
         public event Action<Unit> UnitMerged;
+        /// <summary>Raised with the hybrid that replaced two different defenders.</summary>
+        public event Action<Unit> UnitFused;
         /// <summary>Raised after a slap landed: position and whether the enemy died.</summary>
         public event Action<Vector3, bool> Slapped;
 
@@ -76,6 +81,24 @@ namespace RuneDefense.Runtime
         public LevelLibrary Library => library;
         public Transform BoardTransform => boardView.transform;
         public UnitDefinition[] Definitions => units;
+        /// <summary>Types that can be summoned from the shelf (hybrids only come from fusion).</summary>
+        public UnitDefinition[] ShelfDefinitions
+        {
+            get
+            {
+                if (_shelf == null)
+                {
+                    var list = new List<UnitDefinition>(units.Length);
+                    for (var i = 0; i < units.Length; i++)
+                        if (units[i] != null && units[i].onShelf) list.Add(units[i]);
+                    _shelf = list.ToArray();
+                }
+
+                return _shelf;
+            }
+        }
+
+        public FusionBook Fusion => fusion;
         public int UnitCount => _units.Count;
         public bool CanInteract => Context != null && State == Flow.Playing;
 
@@ -89,6 +112,7 @@ namespace RuneDefense.Runtime
         private AudioDirector _audio;
         private FxPool _fx;
         private CombatFx _combatFx;
+        private UnitDefinition[] _shelf;
         private int _levelIndex;
         private readonly List<Unit> _units = new List<Unit>(32);
         private readonly Dictionary<UnitDefinition, Stack<Unit>> _unitPool = new Dictionary<UnitDefinition, Stack<Unit>>(4);
@@ -263,7 +287,18 @@ namespace RuneDefense.Runtime
             if (data.occupant is Unit target)
             {
                 if (target == carried) return DropKind.None;
-                if (target.Definition != definition) { reason = "Здесь стоит другой защитник"; return DropKind.None; }
+                if (target.Definition != definition)
+                {
+                    if (fusion == null || fusion.Find(target.Definition, definition) == null)
+                    {
+                        reason = "Эти защитники не скрещиваются";
+                        return DropKind.None;
+                    }
+
+                    if (carried == null && !CanAfford(definition)) { reason = "Не хватает маны"; return DropKind.None; }
+                    return DropKind.Fuse;
+                }
+
                 if (target.Level >= UnitStats.MaxLevel) { reason = "Защитник уже 3 уровня"; return DropKind.None; }
                 if (target.Level + dropLevel > UnitStats.MaxLevel) { reason = "Сумма уровней больше 3"; return DropKind.None; }
                 if (carried == null && !CanAfford(definition)) { reason = "Не хватает маны"; return DropKind.None; }
@@ -276,6 +311,44 @@ namespace RuneDefense.Runtime
             if (_units.Count >= PerformanceBudget.MaxUnits) { reason = "Больше защитников не поместится"; return DropKind.None; }
             if (!CanAfford(definition)) { reason = "Не хватает маны"; return DropKind.None; }
             return DropKind.Place;
+        }
+
+        /// <summary>Type and level the cell would hold after the drop (for the range preview).</summary>
+        public UnitDefinition DropResult(DropKind kind, UnitDefinition definition, int dropLevel, Vector2Int cell, out int resultLevel)
+        {
+            resultLevel = dropLevel;
+            if (kind != DropKind.Merge && kind != DropKind.Fuse) return definition;
+            if (Grid == null || !Grid.TryGetCell(cell, out var data) || !(data.occupant is Unit target)) return definition;
+            if (kind == DropKind.Merge)
+            {
+                resultLevel = Mathf.Min(UnitStats.MaxLevel, target.Level + dropLevel);
+                return definition;
+            }
+
+            resultLevel = Mathf.Max(target.Level, dropLevel);
+            return fusion.Find(target.Definition, definition);
+        }
+
+        /// <summary>Replaces the unit on the cell (and the carried one, if any) with their hybrid.</summary>
+        private void Fuse(Vector2Int cell, UnitDefinition definition, int dropLevel, Unit carried)
+        {
+            Grid.TryGetCell(cell, out var data);
+            var target = (Unit)data.occupant;
+            var hybrid = fusion.Find(target.Definition, definition);
+            var level = Mathf.Max(target.Level, dropLevel);
+            var rotation = target.transform.rotation;
+
+            RemoveUnit(target);
+            if (carried != null) RemoveUnit(carried);
+
+            var unit = TakeUnit(hybrid);
+            Grid.TryOccupy(cell, unit);
+            unit.Initialize(hybrid, Grid, cell, Context.Registry, Context.UnitEvents);
+            unit.transform.rotation = rotation;
+            unit.AddLevels(level - 1);
+            _units.Add(unit);
+            Debug.Log($"[GameRuntime] fusion: {hybrid.name} L{level} at {cell}");
+            UnitFused?.Invoke(unit);
         }
 
         /// <summary>Places a figurine from the shelf (or merges it into a unit of the same type).</summary>
@@ -295,6 +368,13 @@ namespace RuneDefense.Runtime
                 if (!Context.Economy.TrySpend(definition.manaCost)) return false;
                 target.AddLevels(1);
                 UnitMerged?.Invoke(target);
+                return true;
+            }
+
+            if (kind == DropKind.Fuse)
+            {
+                if (!Context.Economy.TrySpend(definition.manaCost)) return false;
+                Fuse(cell, definition, 1, null);
                 return true;
             }
 
@@ -339,6 +419,12 @@ namespace RuneDefense.Runtime
                 target.AddLevels(unit.Level);
                 RemoveUnit(unit);
                 UnitMerged?.Invoke(target);
+                return true;
+            }
+
+            if (kind == DropKind.Fuse)
+            {
+                Fuse(cell, unit.Definition, unit.Level, unit);
                 return true;
             }
 
@@ -477,12 +563,13 @@ namespace RuneDefense.Runtime
         /// <summary>Creates the unit pool once per session so placing never instantiates during play.</summary>
         private void PrewarmUnits()
         {
-            var perType = Mathf.CeilToInt(PerformanceBudget.MaxUnits / (float)Mathf.Max(1, units.Length));
+            var perType = Mathf.Min(5, Mathf.CeilToInt(PerformanceBudget.MaxUnits / (float)Mathf.Max(1, ShelfDefinitions.Length)));
             for (var d = 0; d < units.Length; d++)
             {
                 var definition = units[d];
                 if (definition == null || definition.prefab == null) continue;
-                for (var i = 0; i < perType; i++) ReturnUnit(CreateUnit(definition));
+                var count = definition.onShelf ? perType : 2;
+                for (var i = 0; i < count; i++) ReturnUnit(CreateUnit(definition));
             }
         }
 
@@ -491,7 +578,9 @@ namespace RuneDefense.Runtime
             var instance = Instantiate(definition.prefab, _unitRoot);
             instance.name = definition.name;
             instance.SetActive(false);
-            return instance.GetComponent<Unit>();
+            var unit = instance.GetComponent<Unit>();
+            unit.PoolDefinition = definition;
+            return unit;
         }
 
         private Unit TakeUnit(UnitDefinition definition)
@@ -502,17 +591,10 @@ namespace RuneDefense.Runtime
 
         private void ReturnUnit(Unit unit)
         {
-            var definition = unit.Definition;
+            var definition = unit.PoolDefinition;
             unit.ResetForPool();
             unit.transform.localScale = Vector3.one;
             unit.gameObject.SetActive(false);
-            if (definition == null)
-            {
-                // Freshly created: find its type by prefab name.
-                for (var d = 0; d < units.Length; d++)
-                    if (units[d] != null && units[d].name == unit.name) definition = units[d];
-            }
-
             if (definition == null) return;
             if (!_unitPool.TryGetValue(definition, out var stack))
             {
@@ -543,6 +625,10 @@ namespace RuneDefense.Runtime
             if (_combatFx == null) _combatFx = gameObject.AddComponent<CombatFx>();
             _combatFx.SetScale(BoardTransform.lossyScale.x);
 
+            var paths = GetComponent<PathPreview>();
+            if (paths == null) paths = gameObject.AddComponent<PathPreview>();
+            paths.Initialize(this);
+
             Context.EnemyEvents.OnDamaged = (enemy, amount) =>
             {
                 if (enemy == null) return;
@@ -554,18 +640,28 @@ namespace RuneDefense.Runtime
 
             Context.UnitEvents.OnAttack = unit =>
             {
-                var definition = unit.Definition;
-                _audio.Play(definition.attackKind == UnitAttackKind.AreaOfEffect ? AudioDirector.Sfx.Fire
-                    : definition.attackKind == UnitAttackKind.SlowAura ? AudioDirector.Sfx.Frost
-                    : definition.damage > 30f ? AudioDirector.Sfx.Golem : AudioDirector.Sfx.Shot);
+                _audio.Play(AttackSound(unit.Definition.fx));
                 _combatFx.OnAttack(unit, Grid.CellSize);
             };
+            Context.UnitEvents.OnImpact = (unit, point) =>
+            {
+                _audio.Play(unit.Definition.fx == UnitFx.Meteor ? AudioDirector.Sfx.MeteorImpact : AudioDirector.Sfx.Golem);
+                _combatFx.OnImpact(unit, point, Grid.CellSize);
+            };
 
-            if (crystal != null) crystal.HealthChanged += (hp, max) => _audio.Play(AudioDirector.Sfx.CrystalHit);
+            if (crystal != null)
+                crystal.HealthChanged += (hp, max) =>
+                {
+                    _audio.Play(AudioDirector.Sfx.CrystalHit);
+                    var at = crystal.transform.position;
+                    _combatFx.PlayRing(at, Grid.CellSize * 0.9f, new Color(1f, 0.25f, 0.2f));
+                    _combatFx.Flash(at, Grid.CellSize * 2.4f, new Color(1f, 0.2f, 0.15f), 0.45f, false);
+                };
             UnitPlaced += unit =>
             {
                 _audio.Play(AudioDirector.Sfx.Place);
                 _combatFx.PlayRing(unit.transform.position, Grid.CellSize * 0.45f, new Color(1f, 0.8f, 0.4f));
+                ShowRange(unit);
                 var badge = unit.GetComponent<UnitBadge>();
                 if (badge != null) badge.SetLevel(1);
             };
@@ -573,11 +669,47 @@ namespace RuneDefense.Runtime
             {
                 _audio.Play(AudioDirector.Sfx.Summon);
                 _combatFx.PlayRing(unit.transform.position, Grid.CellSize * 0.8f, new Color(0.35f, 0.85f, 1f));
+                ShowRange(unit);
+                var badge = unit.GetComponent<UnitBadge>();
+                if (badge != null) badge.SetLevel(unit.Level);
+            };
+            UnitFused += unit =>
+            {
+                _audio.Play(AudioDirector.Sfx.Fusion);
+                var tint = unit.Definition.tint;
+                _combatFx.PlayRing(unit.transform.position, Grid.CellSize * 0.7f, tint);
+                _combatFx.PlayRing(unit.transform.position, Grid.CellSize * 1.1f, Color.white);
+                _combatFx.Flash(unit.transform.position, Grid.CellSize * 2.2f, tint * 0.9f, 0.7f, false);
+                ShowRange(unit);
                 var badge = unit.GetComponent<UnitBadge>();
                 if (badge != null) badge.SetLevel(unit.Level);
             };
             Slapped += (position, killed) => _combatFx.PlayRing(position, Grid.CellSize * 0.35f, Color.white);
             Notice += _ => _audio.Play(AudioDirector.Sfx.Denied);
+        }
+
+        private void ShowRange(Unit unit)
+        {
+            var radius = UnitStats.Radius(unit.Definition, unit.Level) * Grid.CellSize;
+            _combatFx.ShowRange(unit.transform.position, radius, RangeColor);
+        }
+
+        /// <summary>Colour of attack-radius circles (placement preview and after placing).</summary>
+        public static readonly Color RangeColor = new Color(1f, 0.85f, 0.45f);
+
+        private static AudioDirector.Sfx AttackSound(UnitFx fx)
+        {
+            switch (fx)
+            {
+                case UnitFx.Bolt: return AudioDirector.Sfx.Crossbow;
+                case UnitFx.Thrust: return AudioDirector.Sfx.Thrust;
+                case UnitFx.Slam: return AudioDirector.Sfx.Golem;
+                case UnitFx.Boulder: return AudioDirector.Sfx.Catapult;
+                case UnitFx.Meteor: return AudioDirector.Sfx.MeteorCast;
+                case UnitFx.Fire: return AudioDirector.Sfx.Fire;
+                case UnitFx.Frost: return AudioDirector.Sfx.Frost;
+                default: return AudioDirector.Sfx.Shot;
+            }
         }
 
         private void HandleWaveStarted(int waveIndex)

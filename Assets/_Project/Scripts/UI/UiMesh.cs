@@ -75,6 +75,62 @@ namespace RuneDefense.UI
             return Store(key, vertices, triangles);
         }
 
+        /// <summary>Flat disc of radius 0.5 at y = 0, facing up (light pools, range fill).</summary>
+        public static Mesh Disc(int segments = 24)
+        {
+            var key = "disc_" + segments;
+            if (s_cache.TryGetValue(key, out var cached) && cached != null) return cached;
+            var vertices = new List<Vector3>(segments * 3);
+            var triangles = new List<int>(segments * 3);
+            for (var i = 0; i < segments; i++)
+            {
+                Triangle(Vector3.zero, Polar(i + 1, segments, 0.5f), Polar(i, segments, 0.5f), vertices, triangles);
+            }
+
+            return Store(key, vertices, triangles);
+        }
+
+        /// <summary>Flat round ring of outer radius 0.5 at y = 0; <paramref name="width"/> is relative to the radius.</summary>
+        public static Mesh Circle(float width, int segments = 48)
+        {
+            var key = $"circle_{width:0.####}_{segments}";
+            if (s_cache.TryGetValue(key, out var cached) && cached != null) return cached;
+            var inner = 0.5f * (1f - width);
+            var vertices = new List<Vector3>(segments * 6);
+            var triangles = new List<int>(segments * 6);
+            for (var i = 0; i < segments; i++)
+            {
+                Quad(Polar(i, segments, 0.5f), Polar(i, segments, inner), Polar(i + 1, segments, inner), Polar(i + 1, segments, 0.5f),
+                    vertices, triangles);
+            }
+
+            return Store(key, vertices, triangles);
+        }
+
+        /// <summary>Flat chevron pointing to +Z, unit size, lying at y = 0 (route arrows).</summary>
+        public static Mesh Chevron()
+        {
+            const string key = "chevron";
+            if (s_cache.TryGetValue(key, out var cached) && cached != null) return cached;
+            var vertices = new List<Vector3>(12);
+            var triangles = new List<int>(12);
+            var tip = new Vector3(0f, 0f, 0.5f);
+            var notch = new Vector3(0f, 0f, 0.05f);
+            var leftOuter = new Vector3(-0.5f, 0f, -0.2f);
+            var leftInner = new Vector3(-0.5f, 0f, -0.5f);
+            var rightOuter = new Vector3(0.5f, 0f, -0.2f);
+            var rightInner = new Vector3(0.5f, 0f, -0.5f);
+            Quad(leftInner, leftOuter, tip, notch, vertices, triangles);
+            Quad(notch, tip, rightOuter, rightInner, vertices, triangles);
+            return Store(key, vertices, triangles);
+        }
+
+        private static Vector3 Polar(int index, int segments, float radius)
+        {
+            var angle = index / (float)segments * Mathf.PI * 2f;
+            return new Vector3(Mathf.Cos(angle) * radius, 0f, Mathf.Sin(angle) * radius);
+        }
+
         // Rectangle with the four corners cut at 45 degrees, counter-clockwise seen from above.
         private static Vector3[] Outline(float width, float depth, float corner, float y)
         {

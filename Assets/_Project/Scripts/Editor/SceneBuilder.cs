@@ -64,6 +64,7 @@ namespace RuneDefense.Editor
             SetRef(runtime, "crystalPrefab", AssetDatabase.LoadAssetAtPath<Crystal>(CrystalPath));
             SetRef(runtime, "crystalSpawn", crystalSpawn.transform);
             SetRefArray(runtime, "units", LoadUnits());
+            SetRef(runtime, "fusion", AssetDatabase.LoadAssetAtPath<FusionBook>($"{DataFolderRoot}/FusionBook.asset"));
 
             var library = app.AddComponent<LevelLibrary>();
             SetRefArray(library, "levels", new Object[]
@@ -79,10 +80,17 @@ namespace RuneDefense.Editor
             var lightGo = new GameObject("KeyLight");
             var light = lightGo.AddComponent<Light>();
             light.type = LightType.Directional;
-            light.color = new Color(1f, 0.96f, 0.9f);
-            light.intensity = 1.15f;
+            // Warm low sun from the player's left-back, cool sky fill from above, dark earth bounce:
+            // the miniatures read as lit by late afternoon light, torches and crystal add light pools.
+            light.color = new Color(1f, 0.87f, 0.7f);
+            light.intensity = 1.25f;
             light.shadows = LightShadows.None;
-            lightGo.transform.rotation = Quaternion.Euler(55f, 210f, 0f);
+            lightGo.transform.rotation = Quaternion.Euler(42f, 215f, 0f);
+            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
+            RenderSettings.ambientSkyColor = new Color(0.45f, 0.5f, 0.62f);
+            RenderSettings.ambientEquatorColor = new Color(0.4f, 0.35f, 0.3f);
+            RenderSettings.ambientGroundColor = new Color(0.16f, 0.13f, 0.11f);
+            RenderSettings.fog = false;
 
             // --- Editor preview camera --------------------------------------------
             var cameraGo = new GameObject("PreviewCamera");
@@ -286,10 +294,13 @@ namespace RuneDefense.Editor
             var shelf = new GameObject("Shelf");
             shelf.transform.SetParent(board, false);
 
-            var half = 0.225f;
+            // Eight figurines in one row; their name tags alternate between two lines (DiegeticHud).
+            var half = 0.32f;
             var z = 0.40f;
             var items = new List<Object>(units.Length);
-            var ordered = new List<UnitDefinition>(units);
+            var ordered = new List<UnitDefinition>(units.Length);
+            foreach (var unit in units)
+                if (unit != null && unit.onShelf) ordered.Add(unit);
             ordered.Sort((a, b) => a.manaCost.CompareTo(b.manaCost));
 
             // Plank the pedestals stand on; its bottom lies on the table like the board slab.
@@ -297,8 +308,8 @@ namespace RuneDefense.Editor
             plank.name = "ShelfPlank";
             UnityEngine.Object.DestroyImmediate(plank.GetComponent<Collider>());
             plank.transform.SetParent(shelf.transform, false);
-            plank.transform.localPosition = new Vector3(0f, -0.025f, 0.43f);
-            plank.transform.localScale = new Vector3(0.6f, 0.01f, 0.17f);
+            plank.transform.localPosition = new Vector3(0f, -0.025f, 0.445f);
+            plank.transform.localScale = new Vector3(0.78f, 0.01f, 0.2f);
             var plankRenderer = plank.GetComponent<Renderer>();
             plankRenderer.sharedMaterial = AssetDatabase.LoadAssetAtPath<Material>(ShelfMaterialPath);
             plankRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
@@ -342,7 +353,7 @@ namespace RuneDefense.Editor
                 case "FrostSpirit": return RuneTemplates.Frost;
                 case "FireTotem": return RuneTemplates.Fire;
                 case "StoneGolem": return RuneTemplates.Golem;
-                default: return RuneTemplates.Archer;
+                default: return "";
             }
         }
 

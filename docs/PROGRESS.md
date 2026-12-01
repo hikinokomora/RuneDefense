@@ -52,3 +52,12 @@
 | 6 | Баланс после правок | done | `smart6`: L1 победа 50 HP, L3 победа 10 HP; `lazy_L0`: поражение | — |
 | 1 | APK из текущего HEAD | done (сборка) | `docs/BUILD.md`: `146774e`, 58 015 788 Б | запуск на Quest по чеклисту |
 | 1 | APK (старый) | partial | `docs/BUILD.md`: `efb37b9`, 57 727 560 Б, `result=Succeeded errors=0` | запуск на Quest по чеклисту `docs/BUILD.md` (человек) |
+| 7 | Ещё 4 защитника с разными радиусами (копейщик 1.2, арбалетчик 2.6, катапульта 3.2, маг 2.4) | done | `ContentGenerator`, модели `Spearman/Crossbowman/Catapult/Mage.fbx` (`docs/art/miniatures-v2.png`); полка 8 фигурок (`eye_shelf.png`); ADR-022 | - |
+| 7 | Метеориты мага, камни катапульты (удар с задержкой) | done | `Unit.TickMeteor`/`LandImpact`, `CombatFx` (хвост, метка, вспышка); `show13_L0_eye_meteor0.png`, `show13_L0_eye_meteorhit0.png` | - |
+| 7 | Скрещивание (4 рецепта, `FusionBook`) | done | `desktop_input.log`: `fire totem on archer fuses into FireArcher`; `eye_fusion.png` | - |
+| 7 | Круг радиуса при переносе и после постановки | done | `desktop_input.log`: `range circle shown at the target cell`; `eye_drag.png` | на Quest не проверено |
+| 7 | Фигурка висит на щипке маятником | done (ПК) | `desktop_input.log`: hangs y 0.050, swings 55°, затухает до 1.4° за 2.5 с | руками на Quest не проверено |
+| 7 | Стрелки маршрута между волнами | done | `desktop_input.log`: до 20 шевронов до волны, 0 во время волны; `eye_route.png` | - |
+| 7 | Анимация удара по кристаллу | done | `CrystalView`: отдача, качание, осколки, взрыв; `show13_L0_eye_crystal1.png` | - |
+| 7 | Свет: тёплое солнце, trilight ambient, световые пятна `RuneDefense/Glow` | done (редактор) | факелы, кристалл, порталы, удары (`show10_L0_eye_impact0.png`) | стоимость на Quest не замерена |
+| 7 | Баланс после новых юнитов | partial | `smart10`: L1 победа 70 HP, L2 победа 77 HP, L3 поражение (бот берёт одних арбалетчиков); `classic10_L2`: L3 победа 55 HP старыми юнитами; `lazy10_L0`: поражение; арбалетчик 55/34/1.8 → 60/32/2.0 после `smart7` | бот завышает дальнобойных; живой плейтест |

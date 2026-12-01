@@ -33,6 +33,9 @@ namespace RuneDefense.Presentation
         private readonly List<Vector2Int> _guide = new List<Vector2Int>(64);
         private readonly Dictionary<Vector2Int, int> _cellIndex = new Dictionary<Vector2Int, int>(64);
         private readonly List<Renderer> _flames = new List<Renderer>(4);
+        private readonly List<Renderer> _torchLights = new List<Renderer>(4);
+        private readonly List<Renderer> _portalLights = new List<Renderer>(4);
+        private static readonly Color PortalGlow = new Color(0.6f, 0.3f, 1f);
 
         private BoardGrid _grid;
         private Transform _visualRoot;
@@ -221,6 +224,10 @@ namespace RuneDefense.Presentation
                 renderer.sharedMaterial = material;
                 renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 _flames.Add(renderer);
+
+                // Warm light pool on the ground around the tower (fake light, no realtime light).
+                var pool = GlowFx.Create(_visualRoot, "TorchLight", new Vector3(corner.x, 0.0015f, corner.z), 0.2f, flame * 0.3f);
+                _torchLights.Add(pool);
             }
         }
 
@@ -236,7 +243,11 @@ namespace RuneDefense.Presentation
                 _flames[i].SetPropertyBlock(_flameBlock);
                 var scale = 0.022f + 0.006f * Mathf.PerlinNoise(i, t * 5f);
                 _flames[i].transform.localScale = new Vector3(0.016f, scale, 0.016f);
+                if (i < _torchLights.Count) GlowFx.SetColor(_torchLights[i], _flameColor * (0.17f * flicker));
             }
+
+            for (var i = 0; i < _portalLights.Count; i++)
+                GlowFx.SetColor(_portalLights[i], PortalGlow * (0.45f + 0.15f * Mathf.Sin(t * 2.2f + i * 1.7f)));
         }
 
         private void BuildPortals(LevelConfig level)
@@ -263,6 +274,7 @@ namespace RuneDefense.Presentation
 
                 direction.y = 0f;
                 if (direction.sqrMagnitude > 0.0001f) instance.transform.localRotation = Quaternion.LookRotation(direction);
+                _portalLights.Add(GlowFx.Create(root, "PortalLight", local + Vector3.up * 0.0015f, _cellSize * 1.6f, PortalGlow * 0.5f));
             }
         }
 
@@ -325,6 +337,8 @@ namespace RuneDefense.Presentation
             _highlighted.Clear();
             _guide.Clear();
             _flames.Clear();
+            _torchLights.Clear();
+            _portalLights.Clear();
         }
 
         private static Batch NewBatch(string key, Color color, float emission, float smoothness)

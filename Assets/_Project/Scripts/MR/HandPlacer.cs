@@ -4,6 +4,7 @@ using RuneDefense.Gameplay.Combat;
 using RuneDefense.Gameplay.Data;
 using RuneDefense.Presentation;
 using RuneDefense.Runtime;
+using RuneDefense.UI;
 using UnityEngine;
 
 namespace RuneDefense.MR
@@ -37,6 +38,9 @@ namespace RuneDefense.MR
         public bool IsHolding => Held != null;
         public int Owner => _owner;
         public ShelfItem[] ShelfItems => shelfItems;
+        /// <summary>The figurine currently hanging from the hand or pointer (ghost or lifted unit).</summary>
+        public Transform HeldVisual => CarriedUnit != null ? CarriedUnit.transform : _ghost != null ? _ghost.transform : null;
+        public bool RangeVisible => _rangeRing != null && _rangeRing.gameObject.activeSelf;
 
         private int _owner = -1;
         private readonly Transform[] _tips = new Transform[2];
@@ -46,6 +50,31 @@ namespace RuneDefense.MR
         private GameObject _ghost;
         private bool _built;
         private bool _requirePinch;
+
+        // Hanging carry: the figurine hangs by the top of its head from the pinch point like a pendulum.
+        private const float HangLength = .085f;
+        private const float HangDamping = 2.6f;
+        private const float MaxSwingDegrees = 55f;
+        private Vector3 _bob;
+        private Vector3 _bobVelocity;
+        private bool _hanging;
+        private Vector3 _lastPosition;
+        private Quaternion _lastRotation;
+
+        // Landing after a drop: the figurine drops from its hanging pose onto the cell.
+        private const float SettleSeconds = .2f;
+        private Unit _settleUnit;
+        private Vector3 _settleFrom, _settleTo;
+        private Quaternion _settleRotationFrom, _settleRotationTo;
+        private float _settleAge;
+
+        private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
+        private static readonly int EmissionId = Shader.PropertyToID("_EmissionColor");
+        private static readonly Color InvalidRange = new Color(1f, .3f, .25f);
+        private Transform _rangeRing;
+        private Renderer _rangeRingRenderer;
+        private Renderer _rangeFill;
+        private MaterialPropertyBlock _block;
 
         private void PrepareGhosts()
         {
@@ -62,6 +91,17 @@ namespace RuneDefense.MR
                 ghost.SetActive(false);
                 _ghosts[definition] = ghost;
             }
+
+            _block = new MaterialPropertyBlock();
+            var ring = new GameObject("RangePreview");
+            ring.transform.SetParent(transform, false);
+            ring.AddComponent<MeshFilter>().sharedMesh = UiMesh.Circle(.04f);
+            _rangeRingRenderer = ring.AddComponent<MeshRenderer>();
+            _rangeRingRenderer.sharedMaterial = WorldUi.Shared("Fx_RangeRing", Color.white, 1.2f, .3f);
+            _rangeRingRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            _rangeRing = ring.transform;
+            _rangeFill = GlowFx.Create(_rangeRing, "RangeFill", Vector3.zero, 1f, Color.black);
+            ring.SetActive(false);
         }
 
         /// <summary>Fingertip of a tracked hand, or null.</summary>
@@ -83,6 +123,7 @@ namespace RuneDefense.MR
         {
             if (runtime == null || runtime.Context == null) return;
             PrepareGhosts();
+            UpdateSettle();
             if (!runtime.CanInteract)
             {
                 if (IsHolding) CancelHold();
@@ -152,6 +193,7 @@ namespace RuneDefense.MR
             CarriedUnit = null;
             _owner = owner;
             _requirePinch = false;
+            _hanging = false;
             _ghosts.TryGetValue(definition, out _ghost);
             GrabStarted?.Invoke(definition);
         }
@@ -159,10 +201,12 @@ namespace RuneDefense.MR
         private void BeginCarryUnit(Unit unit, int owner)
         {
             if (!runtime.TryLift(unit)) return;
+            if (_settleUnit == unit) _settleUnit = null;
             Held = unit.Definition;
             CarriedUnit = unit;
             _owner = owner;
             _requirePinch = false;
+            _hanging = false;
             _ghost = null;
             GrabStarted?.Invoke(unit.Definition);
         }
@@ -186,14 +230,13 @@ namespace RuneDefense.MR
             if (visual != null)
             {
                 if (!visual.activeSelf) visual.SetActive(true);
-                // Lifted a little above the cell so the player sees what is under it.
-                var lift = boardRoot.up * (.015f * boardRoot.lossyScale.x);
-                visual.transform.SetPositionAndRotation(inside ? world + lift : tip, boardRoot.rotation);
+                Hang(visual.transform, tip);
             }
 
             if (!inside)
             {
                 boardView.ClearPreview();
+                HideRange();
                 return;
             }
 
@@ -201,7 +244,112 @@ namespace RuneDefense.MR
             var kind = runtime.EvaluateDrop(Held, level, CarriedUnit, cell, out _);
             _preview[0] = cell;
             var home = CarriedUnit != null && cell == CarriedUnit.Cell;
-            boardView.SetPreview(_preview, kind != GameRuntime.DropKind.None || home);
+            var valid = kind != GameRuntime.DropKind.None || home;
+            boardView.SetPreview(_preview, valid);
+
+            var result = runtime.DropResult(kind, Held, level, cell, out var resultLevel);
+            ShowRange(runtime.Grid.CellToWorld(cell), UnitStats.Radius(result, resultLevel) * runtime.Grid.CellSize, valid);
+        }
+
+        /// <summary>
+        /// Pendulum hanging from the pinch point: position-based rope of fixed length with damping and a
+        /// swing limit, kept above the board surface. No physics engine, no allocations.
+        /// </summary>
+        private void Hang(Transform visual, Vector3 pivot)
+        {
+            var up = boardRoot.up;
+            var length = HangLength * visual.lossyScale.y;
+            var local = boardRoot.InverseTransformPoint(pivot);
+            var minY = SurfaceLocalPoint.y + (length + .01f * boardRoot.lossyScale.x) / boardRoot.lossyScale.y;
+            if (local.y < minY)
+            {
+                local.y = minY;
+                pivot = boardRoot.TransformPoint(local);
+            }
+
+            var dt = Mathf.Min(Time.deltaTime, .05f);
+            if (!_hanging || dt <= 0f)
+            {
+                _hanging = true;
+                _bob = pivot - up * length;
+                _bobVelocity = Vector3.zero;
+            }
+            else
+            {
+                _bobVelocity += -up * (9.81f * boardRoot.lossyScale.x * dt);
+                _bobVelocity *= Mathf.Exp(-HangDamping * dt);
+                var next = _bob + _bobVelocity * dt;
+                var offset = next - pivot;
+                var direction = offset.sqrMagnitude > 1e-10f ? offset.normalized : -up;
+                direction = Vector3.RotateTowards(-up, direction, MaxSwingDegrees * Mathf.Deg2Rad, 0f);
+                next = pivot + direction * length;
+                _bobVelocity = (next - _bob) / dt;
+                _bob = next;
+            }
+
+            var figureUp = (pivot - _bob).normalized;
+            var forward = Vector3.ProjectOnPlane(boardRoot.forward, figureUp);
+            var rotation = forward.sqrMagnitude > 1e-6f ? Quaternion.LookRotation(forward, figureUp) : boardRoot.rotation;
+            visual.SetPositionAndRotation(_bob, rotation);
+            _lastPosition = _bob;
+            _lastRotation = rotation;
+        }
+
+        private void ShowRange(Vector3 center, float radius, bool valid)
+        {
+            if (_rangeRing == null) return;
+            if (!_rangeRing.gameObject.activeSelf) _rangeRing.gameObject.SetActive(true);
+            var parentScale = Mathf.Max(1e-4f, transform.lossyScale.x);
+            var diameter = radius * 2f / parentScale;
+            _rangeRing.SetPositionAndRotation(center + boardRoot.up * (.003f * boardRoot.lossyScale.x), boardRoot.rotation);
+            _rangeRing.localScale = new Vector3(diameter, 1f, diameter);
+            var color = valid ? GameRuntime.RangeColor : InvalidRange;
+            var pulse = .85f + .15f * Mathf.Sin(Time.time * 6f);
+            _block.Clear();
+            _block.SetColor(BaseColorId, color * pulse);
+            _block.SetColor(EmissionId, color * (1.4f * pulse));
+            _rangeRingRenderer.SetPropertyBlock(_block);
+            GlowFx.SetColor(_rangeFill, color * .22f);
+        }
+
+        private void HideRange()
+        {
+            if (_rangeRing != null && _rangeRing.gameObject.activeSelf) _rangeRing.gameObject.SetActive(false);
+        }
+
+        private void BeginSettle(Unit unit)
+        {
+            if (unit == null || !unit.IsActive || !_hanging) return;
+            _settleUnit = unit;
+            _settleFrom = _lastPosition;
+            _settleRotationFrom = _lastRotation;
+            _settleTo = unit.transform.position;
+            _settleRotationTo = boardRoot.rotation;
+            _settleAge = 0f;
+            unit.transform.SetPositionAndRotation(_settleFrom, _settleRotationFrom);
+        }
+
+        private void UpdateSettle()
+        {
+            if (_settleUnit == null) return;
+            if (!_settleUnit.IsActive || _settleUnit.IsCarried)
+            {
+                _settleUnit = null;
+                return;
+            }
+
+            _settleAge += Time.deltaTime;
+            var t = Mathf.Clamp01(_settleAge / SettleSeconds);
+            // Falls (ease-in), then a small bounce on the cell.
+            var fall = t * t;
+            var bounce = Mathf.Sin(Mathf.Clamp01((t - .7f) / .3f) * Mathf.PI) * .004f * boardRoot.lossyScale.x;
+            _settleUnit.transform.SetPositionAndRotation(Vector3.Lerp(_settleFrom, _settleTo, fall) + boardRoot.up * bounce,
+                Quaternion.Slerp(_settleRotationFrom, _settleRotationTo, 1f - (1f - t) * (1f - t)));
+            if (t >= 1f)
+            {
+                _settleUnit.transform.SetPositionAndRotation(_settleTo, _settleRotationTo);
+                _settleUnit = null;
+            }
         }
 
         private void Release(Vector3 tip)
@@ -215,10 +363,21 @@ namespace RuneDefense.MR
             {
                 if (inside) runtime.TryDropCarried(unit, cell);
                 else runtime.ReturnCarried(unit);
+                // Moved or sent home: it drops onto its cell. Merged or fused units are gone already.
+                if (unit.IsActive && !unit.IsCarried) BeginSettle(unit);
+                _hanging = false;
                 return;
             }
 
-            if (inside && runtime.TryPlace(definition, cell)) UnitPlaced?.Invoke(definition);
+            if (inside && runtime.TryPlace(definition, cell))
+            {
+                if (runtime.Grid.TryGetCell(cell, out var data) && data.occupant is Unit placed && placed.Definition == definition &&
+                    placed.Level == 1)
+                    BeginSettle(placed);
+                UnitPlaced?.Invoke(definition);
+            }
+
+            _hanging = false;
         }
 
         public void CancelHold()
@@ -239,14 +398,24 @@ namespace RuneDefense.MR
             if (_ghost != null) _ghost.SetActive(false);
             _ghost = null;
             if (boardView != null) boardView.ClearPreview();
+            HideRange();
         }
 
         /// <summary>Picks the shelf figurine or placed unit closest to a pointer ray (mouse, controller).</summary>
         public bool PointerGrab(Ray ray, int owner = -1)
         {
             if (IsHolding || runtime == null || !runtime.CanInteract) return false;
+            // The ray from the player's eye to the board passes over the shelf: the candidate nearest to the
+            // ray wins, whether it is a figurine or a placed unit.
+            var unit = runtime.FindUnitByRay(ray, unitGrabRadiusMeters * boardRoot.lossyScale.x);
             ShelfItem best = null;
             var closest = shelfGrabRadiusMeters * boardRoot.lossyScale.x;
+            if (unit != null)
+            {
+                var center = unit.transform.position + boardRoot.up * (.03f * boardRoot.lossyScale.x);
+                closest = Mathf.Min(closest, Vector3.Distance(center, ray.GetPoint(Vector3.Dot(center - ray.origin, ray.direction))));
+            }
+
             for (var i = 0; i < shelfItems.Length; i++)
             {
                 var item = shelfItems[i];
@@ -266,7 +435,6 @@ namespace RuneDefense.MR
                 return IsHolding;
             }
 
-            var unit = runtime.FindUnitByRay(ray, unitGrabRadiusMeters * boardRoot.lossyScale.x);
             if (unit != null) BeginCarryUnit(unit, owner);
             return IsHolding;
         }

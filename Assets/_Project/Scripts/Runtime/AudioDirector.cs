@@ -25,7 +25,13 @@ namespace RuneDefense.Runtime
             RuneFail,
             Frost,
             Fire,
-            Golem
+            Golem,
+            Crossbow,
+            Thrust,
+            Catapult,
+            MeteorCast,
+            MeteorImpact,
+            Fusion
         }
 
         private const int SampleRate = 22050;
@@ -40,7 +46,8 @@ namespace RuneDefense.Runtime
 
         // Minimum seconds between two plays of the same effect.
         private static readonly float[] MinInterval =
-            { 0.06f, 0.05f, 0.05f, 0.15f, 0.1f, 0.5f, 1f, 1f, 0.05f, 0.25f, 0.05f, 0.3f, 0.25f, 0.12f, 0.12f };
+            { 0.06f, 0.05f, 0.05f, 0.15f, 0.1f, 0.5f, 1f, 1f, 0.05f, 0.25f, 0.05f, 0.3f, 0.25f, 0.12f, 0.12f,
+              0.1f, 0.08f, 0.2f, 0.2f, 0.15f, 0.3f };
 
         private readonly float[] _lastPlayed = new float[MinInterval.Length];
         private AudioSource _source;
@@ -111,6 +118,14 @@ namespace RuneDefense.Runtime
             clips[(int)Sfx.Frost] = Clip("frost", Shimmer(random, 0.35f, 0.18f));
             clips[(int)Sfx.Fire] = Clip("fire", Crackle(random, 0.22f, 0.3f));
             clips[(int)Sfx.Golem] = Clip("golem", Mix(Sweep(0.28f, 85f, 38f, 0.7f, 0f), Noise(random, 0.08f, 0.3f, 2f)));
+            // Crossbow: a low, tight string snap with a wooden knock.
+            clips[(int)Sfx.Crossbow] = Clip("crossbow", Mix(Pluck(random, 0.18f, 196f, 0.97f, 0.7f), Noise(random, 0.04f, 0.45f, 5f)));
+            clips[(int)Sfx.Thrust] = Clip("thrust", Mix(Sweep(0.09f, 900f, 300f, 0.15f, 0f), Noise(random, 0.06f, 0.35f, 3f)));
+            // Catapult: creaking release and a heavy thump.
+            clips[(int)Sfx.Catapult] = Clip("catapult", Mix(Sweep(0.35f, 70f, 45f, 0.6f, 0.2f), Noise(random, 0.18f, 0.25f, 1.5f)));
+            clips[(int)Sfx.MeteorCast] = Clip("meteor_cast", Mix(Arpeggio(new[] { 440f, 659f, 880f }, 0.06f, 0.25f, true), Crackle(random, 0.3f, 0.2f)));
+            clips[(int)Sfx.MeteorImpact] = Clip("meteor_impact", Mix(Sweep(0.5f, 120f, 30f, 0.8f, 0.3f), Crackle(random, 0.45f, 0.5f)));
+            clips[(int)Sfx.Fusion] = Clip("fusion", Mix(Arpeggio(new[] { 293.7f, 440f, 587.3f, 880f, 1174.7f }, 0.07f, 0.35f, true), Shimmer(random, 0.5f, 0.12f)));
             return clips;
         }
 

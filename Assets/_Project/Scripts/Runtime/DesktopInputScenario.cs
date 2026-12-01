@@ -112,7 +112,21 @@ namespace RuneDefense.Runtime
             Check("grab archer from shelf", placer.IsHolding && placer.Held == archer);
             Check("tutorial step 2 (place it)", hints.CurrentStep == 2);
             yield return MoveMouse(cellWorld, 4);
+            Check("range circle shown at the target cell", placer.RangeVisible);
+            var ghost = placer.HeldVisual;
+            var hangLocal = ghost != null ? runtime.BoardTransform.InverseTransformPoint(ghost.position) : Vector3.zero;
+            Check($"figurine hangs above the board (y {hangLocal.y:0.000})", ghost != null && hangLocal.y > 0.002f);
+            // A fast sideways move must swing the hanging figurine.
+            yield return MoveMouse(cellWorld + runtime.BoardTransform.right * 0.12f, 1);
+            yield return MoveMouse(cellWorld, 1);
+            var tilt = ghost != null ? Vector3.Angle(ghost.up, runtime.BoardTransform.up) : 0f;
+            Check($"figurine swings when moved ({tilt:0.0} deg)", tilt > 3f);
+            yield return MoveMouse(cellWorld, 2);
             Capture("drag");
+            EyeCapture.Capture(runtime.BoardTransform, ScenarioRunner.OutputFolder + "/eye_drag.png");
+            for (var t = 0f; t < 2.5f; t += Time.unscaledDeltaTime) yield return MoveMouse(cellWorld, 1);
+            var rest = ghost != null ? Vector3.Angle(ghost.up, runtime.BoardTransform.up) : 99f;
+            Check($"swing dies down ({rest:0.0} deg)", rest < 4f);
             yield return Press(false);
             var units1 = runtime.UnitCount;
             Check($"drop places one unit ({units0}->{units1})", units1 == units0 + 1);
@@ -155,6 +169,45 @@ namespace RuneDefense.Runtime
             var road = FindRoadCell(runtime);
             yield return Drag(targetWorld + runtime.BoardTransform.up * 0.03f, runtime.Grid.CellToWorld(road));
             Check("drop on road returns the unit", placed.Cell == target && GetOccupant(runtime, target) == placed && !placed.IsCarried);
+
+            // 7b. Fusion: a fire totem from the shelf onto the archer makes a fire archer of the same level.
+            var fusion = runtime.Fusion;
+            ShelfItem shelfFire = null;
+            foreach (var item in FindObjectsByType<ShelfItem>())
+                if (item.Definition != null && item.Definition.name == "FireTotem") shelfFire = item;
+            if (fusion != null && shelfFire != null)
+            {
+                var hybrid = fusion.Find(archer, shelfFire.Definition);
+                runtime.Context.Economy.Add(shelfFire.Definition.manaCost);
+                var level = placed.Level;
+                yield return Drag(shelfFire.transform.position + runtime.BoardTransform.up * 0.03f, targetWorld);
+                var fused = GetOccupant(runtime, target) as Gameplay.Combat.Unit;
+                Check($"fire totem on archer fuses into {(hybrid != null ? hybrid.name : "?")}",
+                    fused != null && hybrid != null && fused.Definition == hybrid && fused.Level == level && !placed.IsActive);
+                var frostOnFused = fusion.Find(hybrid, archer);
+                Check("hybrids have no further recipe with an archer", frostOnFused == null);
+                yield return new WaitForSecondsRealtime(0.3f);
+                EyeCapture.Capture(runtime.BoardTransform, ScenarioRunner.OutputFolder + "/eye_fusion.png");
+                placed = fused;
+            }
+            else Check("fusion book and fire totem exist", false);
+
+            var paths = FindAnyObjectByType<PathPreview>();
+            var mostArrows = 0;
+            var captured = false;
+            for (var t = 0f; t < 4f && paths != null; t += Time.unscaledDeltaTime)
+            {
+                mostArrows = Mathf.Max(mostArrows, paths.VisibleArrows);
+                if (!captured && paths.VisibleArrows >= 8)
+                {
+                    captured = true;
+                    EyeCapture.Capture(runtime.BoardTransform, ScenarioRunner.OutputFolder + "/eye_route.png");
+                }
+
+                yield return null;
+            }
+
+            Check($"route arrows run before the first wave (up to {mostArrows})", mostArrows > 0);
             Capture("after_moves");
             EyeCapture.Capture(runtime.BoardTransform, ScenarioRunner.OutputFolder + "/eye_shelf.png", null, new Vector3(0f, -0.02f, 0.4f));
             EyeCapture.Capture(runtime.BoardTransform, ScenarioRunner.OutputFolder + "/eye_play.png");
@@ -162,6 +215,8 @@ namespace RuneDefense.Runtime
             // 8. Buttons: wave and pause.
             yield return ClickButton("Wave");
             Check("ВОЛНА starts the session", runtime.HasStarted);
+            yield return null;
+            Check("route arrows hidden during the wave", paths != null && paths.VisibleArrows == 0);
             Check("tutorial step 4 (rune)", hints.CurrentStep == 4);
             yield return Key(UnityEngine.InputSystem.Key.Digit1);
             Check("key 1 summons an archer into the hand", placer.IsHolding && placer.Held == archer);
