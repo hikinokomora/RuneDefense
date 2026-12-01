@@ -156,6 +156,7 @@ namespace RuneDefense.Runtime
             yield return Drag(targetWorld + runtime.BoardTransform.up * 0.03f, runtime.Grid.CellToWorld(road));
             Check("drop on road returns the unit", placed.Cell == target && GetOccupant(runtime, target) == placed && !placed.IsCarried);
             Capture("after_moves");
+            EyeCapture.Capture(runtime.BoardTransform, ScenarioRunner.OutputFolder + "/eye_shelf.png", null, new Vector3(0f, -0.02f, 0.4f));
             EyeCapture.Capture(runtime.BoardTransform, ScenarioRunner.OutputFolder + "/eye_play.png");
 
             // 8. Buttons: wave and pause.

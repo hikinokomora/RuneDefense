@@ -20,6 +20,7 @@ namespace RuneDefense.UI
 
         private Transform _plate;
         private Renderer _plateRenderer;
+        private Renderer _rim;
         private TextMesh _label;
         private Vector2 _half = new Vector2(0.055f, 0.0225f);
         private MaterialPropertyBlock _block;
@@ -34,10 +35,13 @@ namespace RuneDefense.UI
 
         private static readonly int ColorId = Shader.PropertyToID("_BaseColor");
         private static readonly int EmissionId = Shader.PropertyToID("_EmissionColor");
-        private static readonly Color HoverColor = new Color(0.32f, 0.62f, 0.72f);
-        private static readonly Color PressedColor = new Color(0.4f, 0.9f, 0.95f);
-        private static readonly Color DisabledColor = new Color(0.12f, 0.13f, 0.14f);
-        private static readonly Color PulseColor = new Color(0.95f, 0.7f, 0.25f);
+        // Cap colours and rim glow per state: idle gold, hover/pressed mana blue, tutorial pulse amber.
+        private static readonly Color CapPressed = new Color(0.22f, 0.33f, 0.38f);
+        private static readonly Color CapDisabled = new Color(0.12f, 0.14f, 0.15f);
+        private static readonly Color RimIdle = new Color(0.78f, 0.6f, 0.27f);
+        private static readonly Color RimHover = new Color(0.35f, 0.85f, 1f);
+        private static readonly Color RimPulse = new Color(1f, 0.62f, 0.18f);
+        private static readonly Color RimDisabled = new Color(0.22f, 0.2f, 0.17f);
 
         public event Action Pressed;
 
@@ -51,10 +55,11 @@ namespace RuneDefense.UI
             }
         }
 
-        public void Configure(Transform plate, TextMesh label, Vector2 halfExtents)
+        public void Configure(Transform cap, Renderer capRenderer, Renderer rim, TextMesh label, Vector2 halfExtents)
         {
-            _plate = plate;
-            _plateRenderer = plate != null ? plate.GetComponent<Renderer>() : null;
+            _plate = cap;
+            _plateRenderer = capRenderer;
+            _rim = rim;
             _label = label;
             _half = halfExtents;
         }
@@ -95,12 +100,21 @@ namespace RuneDefense.UI
             if (visual == _visual || _plateRenderer == null) return;
 
             _visual = visual;
-            var color = visual == 0 ? DisabledColor : visual == 1 ? PressedColor : visual == 2 ? HoverColor
-                : visual == 3 ? PulseColor : WorldUi.ButtonColor;
-            _block.SetColor(ColorId, color);
-            _block.SetColor(EmissionId, visual == 1 || visual == 3 ? color * 0.4f : Color.black);
+            _block.Clear();
+            _block.SetColor(ColorId, visual == 0 ? CapDisabled : visual == 1 ? CapPressed : WorldUi.ButtonColor);
             _plateRenderer.SetPropertyBlock(_block);
-            if (_plate != null) _plate.localPosition = new Vector3(0f, visual == 1 ? -0.003f : 0f, 0f);
+
+            if (_rim != null)
+            {
+                var rim = visual == 0 ? RimDisabled : visual == 1 || visual == 2 ? RimHover : visual == 3 ? RimPulse : RimIdle;
+                var glow = visual == 0 ? 0f : visual == 1 ? 2.2f : visual == 2 || visual == 3 ? 1.6f : 0.6f;
+                _block.Clear();
+                _block.SetColor(ColorId, rim);
+                _block.SetColor(EmissionId, rim * glow);
+                _rim.SetPropertyBlock(_block);
+            }
+
+            if (_plate != null) _plate.localPosition = new Vector3(0f, visual == 1 ? -0.0035f : 0f, 0f);
         }
 
         public void Press()

@@ -22,7 +22,8 @@ namespace RuneDefense.UI
         /// <summary>Board-local X of the side columns as seen by the player.</summary>
         public const float RightX = -0.415f;
         public const float LeftX = 0.415f;
-        private const float ShelfLabelY = -0.0195f;
+        // Shelf plank top is at -0.020; a tag tablet is 8 mm thick.
+        private const float ShelfTagY = -0.010f;
         private static readonly Color Lit = new Color(0.3f, 0.92f, 0.98f);
         private static readonly Color Unlit = new Color(0.1f, 0.16f, 0.19f);
         private static readonly Color Warning = new Color(1f, 0.55f, 0.45f);
@@ -35,6 +36,7 @@ namespace RuneDefense.UI
 
         private TextMesh _level, _wave, _status, _mana, _crystal, _notice;
         private TextMesh[] _prices;
+        private Transform _noticeRoot;
         private Renderer[] _stones;
         private Transform _crystalBar;
         private DiegeticButton _waveKey, _pauseKey;
@@ -55,7 +57,7 @@ namespace RuneDefense.UI
             if (_noticeUntil > 0f && Time.unscaledTime > _noticeUntil)
             {
                 _noticeUntil = 0f;
-                _notice.text = "";
+                _noticeRoot.gameObject.SetActive(false);
             }
         }
 
@@ -74,6 +76,7 @@ namespace RuneDefense.UI
             var info = WorldUi.Plaque(transform, "InfoPlaque", new Vector3(0f, 0.06f, -0.38f), new Vector2(0.5f, 0.14f), 68f);
             _level = WorldUi.Label(info, context.Level.displayNameRu, new Vector3(0f, 0.001f, -0.046f), WorldUi.Medium,
                 TextAnchor.MiddleCenter, WorldUi.MutedText);
+            WorldUi.Divider(info, new Vector3(0f, 0.0005f, -0.034f), 0.18f);
             _wave = WorldUi.Label(info, "", new Vector3(0f, 0.001f, -0.01f), WorldUi.Title, TextAnchor.MiddleCenter, WorldUi.AccentText);
             _status = WorldUi.Label(info, "", new Vector3(0f, 0.001f, 0.036f), WorldUi.Large);
 
@@ -83,6 +86,7 @@ namespace RuneDefense.UI
             WorldUi.Label(side, "МАНА", new Vector3(0f, 0.001f, -0.08f), WorldUi.Small, TextAnchor.MiddleCenter, WorldUi.MutedText);
             _mana = WorldUi.Label(side, "", new Vector3(0f, 0.001f, -0.058f), WorldUi.Large, TextAnchor.MiddleCenter, Lit);
             BuildStones(side);
+            WorldUi.Divider(side, new Vector3(0f, 0.0005f, 0.012f), 0.11f);
             WorldUi.Label(side, "КРИСТАЛЛ", new Vector3(0f, 0.001f, 0.025f), WorldUi.Small, TextAnchor.MiddleCenter, WorldUi.MutedText);
             _crystal = WorldUi.Label(side, "", new Vector3(0f, 0.001f, 0.048f), WorldUi.Large);
             BuildCrystalBar(side);
@@ -93,7 +97,10 @@ namespace RuneDefense.UI
 
             BuildShelfLabels();
 
-            _notice = WorldUi.Label(transform, "", new Vector3(0f, 0.004f, 0.535f), WorldUi.Medium, TextAnchor.MiddleCenter, Warning);
+            // Warning tablet at the near edge; hidden until there is something to say.
+            _noticeRoot = WorldUi.Plaque(transform, "Notice", new Vector3(0f, -0.022f, 0.555f), new Vector2(0.46f, 0.042f), 22f, Warning);
+            _notice = WorldUi.Label(_noticeRoot, "", new Vector3(0f, 0.001f, 0f), WorldUi.Medium, TextAnchor.MiddleCenter, Warning);
+            _noticeRoot.gameObject.SetActive(false);
             runtime.Notice += ShowNotice;
             runtime.FlowChanged += _ => Refresh();
         }
@@ -153,9 +160,12 @@ namespace RuneDefense.UI
                 var item = shelf[i];
                 if (item == null || item.Definition == null) continue;
                 var local = transform.InverseTransformPoint(item.transform.position);
-                WorldUi.Label(transform, item.Definition.displayNameRu, new Vector3(local.x, ShelfLabelY, local.z + 0.052f), WorldUi.Small);
-                _prices[i] = WorldUi.Label(transform, NumberText.Get(item.Definition.manaCost) + " маны",
-                    new Vector3(local.x, ShelfLabelY, local.z + 0.072f), WorldUi.Small, TextAnchor.MiddleCenter, WorldUi.AccentText);
+                // Small tablet lying on the shelf plank in front of the figurine.
+                var tag = WorldUi.Plaque(transform, "Tag_" + item.Definition.name,
+                    new Vector3(local.x, ShelfTagY, local.z + 0.062f), new Vector2(0.128f, 0.046f), 18f, WorldUi.GoldColor);
+                WorldUi.Label(tag, item.Definition.displayNameRu, new Vector3(0f, 0.001f, -0.009f), WorldUi.Small);
+                _prices[i] = WorldUi.Label(tag, NumberText.Get(item.Definition.manaCost) + " маны",
+                    new Vector3(0f, 0.001f, 0.01f), WorldUi.Small, TextAnchor.MiddleCenter, WorldUi.AccentText);
             }
         }
 
@@ -163,6 +173,7 @@ namespace RuneDefense.UI
         {
             if (!_built) return;
             _notice.text = message;
+            _noticeRoot.gameObject.SetActive(true);
             _noticeUntil = Time.unscaledTime + NoticeSeconds;
         }
 

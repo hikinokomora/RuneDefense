@@ -76,6 +76,7 @@ namespace RuneDefense.UI
         {
             var level = runtime.Context.Level;
             WorldUi.Label(_main, "RUNE DEFENSE", new Vector3(0f, 0.001f, -0.115f), WorldUi.Title, TextAnchor.MiddleCenter, WorldUi.AccentText);
+            WorldUi.Divider(_main, new Vector3(0f, 0.0005f, -0.099f), 0.2f);
             WorldUi.Label(_main, $"Застава {runtime.LevelIndex + 1}: {level.displayNameRu}", new Vector3(0f, 0.001f, -0.085f),
                 WorldUi.Medium, TextAnchor.MiddleCenter, WorldUi.MutedText);
             WorldUi.Button(_main, "Play", "ИГРАТЬ", new Vector3(0f, 0.004f, -0.04f), runtime.Play, 0.3f, 0.05f, WorldUi.Large);
@@ -94,6 +95,7 @@ namespace RuneDefense.UI
         private void BuildLevels()
         {
             WorldUi.Label(_levels, "Выбор заставы", new Vector3(0f, 0.001f, -0.115f), WorldUi.Large, TextAnchor.MiddleCenter, WorldUi.AccentText);
+            WorldUi.Divider(_levels, new Vector3(0f, 0.0005f, -0.101f), 0.16f);
             var library = runtime.Library;
             var count = library != null ? library.Count : 0;
             var width = count > 3 ? 0.092f : 0.12f;
@@ -131,6 +133,7 @@ namespace RuneDefense.UI
         private void BuildPause()
         {
             WorldUi.Label(_pause, "Пауза", new Vector3(0f, 0.001f, -0.11f), WorldUi.Title, TextAnchor.MiddleCenter, WorldUi.AccentText);
+            WorldUi.Divider(_pause, new Vector3(0f, 0.0005f, -0.094f), 0.14f);
             WorldUi.Button(_pause, "Resume", "ПРОДОЛЖИТЬ", new Vector3(0f, 0.004f, -0.05f), runtime.TogglePause, 0.3f, 0.05f, WorldUi.Large);
             WorldUi.Button(_pause, "Restart", "Заново", new Vector3(Left, 0.004f, 0.015f), () => runtime.RestartLevel(runtime.LevelIndex), 0.15f, 0.045f);
             WorldUi.Button(_pause, "Menu", "В меню", new Vector3(Right, 0.004f, 0.015f), runtime.GoToMenu, 0.15f, 0.045f);
@@ -140,6 +143,7 @@ namespace RuneDefense.UI
         private void BuildResult()
         {
             _resultTitle = WorldUi.Label(_result, "", new Vector3(0f, 0.001f, -0.115f), WorldUi.Title);
+            WorldUi.Divider(_result, new Vector3(0f, 0.0005f, -0.099f), 0.2f);
             _resultReason = WorldUi.Label(_result, "", new Vector3(0f, 0.001f, -0.083f), WorldUi.Medium);
             _resultStats = WorldUi.Label(_result, "", new Vector3(0f, 0.001f, -0.055f), WorldUi.Medium, TextAnchor.MiddleCenter, WorldUi.MutedText);
             _resultExtra = WorldUi.Label(_result, "", new Vector3(0f, 0.001f, -0.028f), WorldUi.Small, TextAnchor.MiddleCenter, WorldUi.AccentText);

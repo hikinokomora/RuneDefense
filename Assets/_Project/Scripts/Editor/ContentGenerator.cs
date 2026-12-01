@@ -43,7 +43,7 @@ namespace RuneDefense.Editor
             EnsureRuntimeMaterial();
             EnsureTextMaterial();
             EnsureMaterial("Shelf_Wood", new Color(0.42f, 0.28f, 0.17f));
-            EnsureMaterial("Pedestal_Stone", new Color(0.46f, 0.46f, 0.5f));
+            EnsureMaterial("Pedestal_Stone", new Color(0.17f, 0.22f, 0.25f));
 
             // Models are the Blender miniatures in Art/Models/Miniatures (Tools/art/create_miniatures.py),
             // one shared palette material; meshes are FBX sub-assets, so prefabs never hold scene-only meshes.

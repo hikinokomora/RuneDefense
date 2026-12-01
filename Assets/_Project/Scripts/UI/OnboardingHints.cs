@@ -86,9 +86,11 @@ namespace RuneDefense.UI
             _shelfRenderers = list.ToArray();
 
             // Above the info plaque, tilted to the player; the main line uses the large size.
-            _plaque = WorldUi.Plaque(transform, "TutorialPlaque", new Vector3(0f, 0.17f, -0.33f), new Vector2(0.56f, 0.09f), 72f,
-                new Color(0.16f, 0.13f, 0.08f));
-            _title = WorldUi.Label(_plaque, "", new Vector3(0f, 0.001f, -0.026f), WorldUi.Medium, TextAnchor.MiddleCenter, WorldUi.AccentText);
+            // Above the info plaque (its top edge is ~0.19 m), tilted to the player.
+            _plaque = WorldUi.Plaque(transform, "TutorialPlaque", new Vector3(0f, 0.25f, -0.36f), new Vector2(0.56f, 0.1f), 76f,
+                new Color(1f, 0.62f, 0.18f));
+            _title = WorldUi.Label(_plaque, "", new Vector3(0f, 0.001f, -0.024f), WorldUi.Medium, TextAnchor.MiddleCenter, WorldUi.AccentText);
+            WorldUi.Divider(_plaque, new Vector3(0f, 0.0005f, -0.012f), 0.14f);
             _text = WorldUi.Label(_plaque, "", new Vector3(0f, 0.001f, 0.014f), WorldUi.Large);
             _plaque.gameObject.SetActive(false);
             _skip = WorldUi.Button(transform, "TutorialSkip", "Пропустить", new Vector3(DiegeticHud.RightX, 0.006f, 0.225f), Skip, 0.12f, 0.055f, WorldUi.Medium);
