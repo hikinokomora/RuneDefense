@@ -52,4 +52,13 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 0e9a0a7e2eee87a4a95226e321279c63, type: 2}
   - {fileID: 11400000, guid: 87d5e185184a815458d8900347d5e223, type: 2}
   - {fileID: 11400000, guid: edf9674ef3672f4428977f1216f4016b, type: 2}
+  theme:
+    ground: {r: 0.13, g: 0.12, b: 0.12, a: 1}
+    groundAlt: {r: 0.17, g: 0.15, b: 0.14, a: 1}
+    road: {r: 0.55, g: 0.36, b: 0.25, a: 1}
+    roadAlt: {r: 0.47, g: 0.3, b: 0.21, a: 1}
+    earth: {r: 0.15, g: 0.11, b: 0.09, a: 1}
+    wall: {r: 0.34, g: 0.31, b: 0.3, a: 1}
+    wallTop: {r: 0.25, g: 0.22, b: 0.21, a: 1}
+    flame: {r: 1, g: 0.35, b: 0.08, a: 1}
   endless: {fileID: 0}

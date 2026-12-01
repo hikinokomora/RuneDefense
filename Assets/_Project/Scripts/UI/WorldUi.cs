@@ -51,11 +51,14 @@ namespace RuneDefense.UI
             }
         }
 
-        /// <summary>Material shared by every user of the key; one draw state per colour.</summary>
+        /// <summary>
+        /// Material shared by every user of the key; one draw state per colour. Cached for the app lifetime
+        /// (a bounded set reused by every scene load), so a reload never destroys one still in use.
+        /// </summary>
         public static Material Shared(string key, Color color, float emission = 0f, float smoothness = 0.2f)
         {
             if (s_materials.TryGetValue(key, out var material) && material != null) return material;
-            material = MaterialLibrary.Create(key, color, emission, smoothness);
+            material = MaterialLibrary.Create(key, color, emission, smoothness, false);
             s_materials[key] = material;
             return material;
         }
@@ -214,7 +217,6 @@ namespace RuneDefense.UI
                 if (template == null) return Font.material;
                 s_textMaterial = new Material(template) { name = "WorldText (runtime)" };
                 s_textMaterial.mainTexture = Font.material.mainTexture;
-                RuntimeResources.Track(s_textMaterial);
                 if (!s_rebuildHooked)
                 {
                     s_rebuildHooked = true;

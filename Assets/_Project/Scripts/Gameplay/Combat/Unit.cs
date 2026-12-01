@@ -84,6 +84,9 @@ namespace RuneDefense.Gameplay.Combat
             }
         }
 
+        /// <summary>World position of the last enemy this unit hit (for projectile visuals).</summary>
+        public Vector3 LastTargetPosition { get; private set; }
+
         /// <summary>True while a hand or pointer carries the unit; it does not attack meanwhile.</summary>
         public bool IsCarried => carried;
 
@@ -134,6 +137,12 @@ namespace RuneDefense.Gameplay.Combat
             if (target == null || !target.IsAlive) return;
 
             cooldown = UnitStats.AttackInterval(definition, level);
+
+            // Turn to face the target (yaw only); the model's +Z is its front.
+            LastTargetPosition = target.transform.position;
+            Vector3 toTarget = LastTargetPosition - worldPosition;
+            toTarget.y = 0f;
+            if (toTarget.sqrMagnitude > 1e-6f) transform.rotation = Quaternion.LookRotation(toTarget, Vector3.up);
 
             float damage = UnitStats.Damage(definition, level);
             if (damage > 0f) target.ApplyHit(damage);

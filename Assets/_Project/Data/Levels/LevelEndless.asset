@@ -44,4 +44,13 @@ MonoBehaviour:
   crystalHealth: 100
   earlyStartManaBonus: 10
   waves: []
+  theme:
+    ground: {r: 0.22, g: 0.27, b: 0.2, a: 1}
+    groundAlt: {r: 0.26, g: 0.3, b: 0.22, a: 1}
+    road: {r: 0.38, g: 0.35, b: 0.42, a: 1}
+    roadAlt: {r: 0.32, g: 0.29, b: 0.36, a: 1}
+    earth: {r: 0.17, g: 0.14, b: 0.16, a: 1}
+    wall: {r: 0.4, g: 0.38, b: 0.43, a: 1}
+    wallTop: {r: 0.31, g: 0.29, b: 0.34, a: 1}
+    flame: {r: 0.75, g: 0.45, b: 1, a: 1}
   endless: {fileID: 11400000, guid: c3a143615f4774b43a433832adbb841b, type: 2}

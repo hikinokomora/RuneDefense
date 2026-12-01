@@ -16,21 +16,21 @@ namespace RuneDefense.UI
         /// Slab from y = 0 to y = height with corners cut by <paramref name="corner"/> and the top edge
         /// bevelled by <paramref name="bevel"/>, centred on X/Z.
         /// </summary>
-        public static Mesh Slab(float width, float depth, float height, float corner, float bevel)
+        public static Mesh Slab(float width, float depth, float height, float corner, float bevel, bool bottom = true)
         {
-            var key = $"slab_{width:0.####}_{depth:0.####}_{height:0.####}_{corner:0.####}_{bevel:0.####}";
+            var key = $"slab_{width:0.####}_{depth:0.####}_{height:0.####}_{corner:0.####}_{bevel:0.####}_{bottom}";
             if (s_cache.TryGetValue(key, out var cached) && cached != null) return cached;
 
-            var bottom = Outline(width, depth, corner, 0f);
+            var lower = Outline(width, depth, corner, 0f);
             var middle = Outline(width, depth, corner, height - bevel);
             var top = Outline(width - bevel * 2f, depth - bevel * 2f, Mathf.Max(0.0005f, corner - bevel * 0.6f), height);
 
             var vertices = new List<Vector3>(96);
             var triangles = new List<int>(96);
-            Band(bottom, middle, vertices, triangles);
+            Band(lower, middle, vertices, triangles);
             Band(middle, top, vertices, triangles);
             Cap(top, false, vertices, triangles);
-            Cap(bottom, true, vertices, triangles);
+            if (bottom) Cap(lower, true, vertices, triangles);
             return Store(key, vertices, triangles);
         }
 
@@ -133,7 +133,7 @@ namespace RuneDefense.UI
             mesh.SetTriangles(triangles, 0);
             mesh.RecalculateNormals();
             mesh.RecalculateBounds();
-            RuntimeResources.Track(mesh);
+            // Cached for the app lifetime: a bounded set of sizes reused by every scene load.
             s_cache[key] = mesh;
             return mesh;
         }

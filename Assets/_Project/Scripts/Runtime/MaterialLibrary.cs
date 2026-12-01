@@ -11,7 +11,8 @@ namespace RuneDefense.Runtime
         private const string ResourcePath = "Runtime_Lit";
         private static Material _baseMaterial;
 
-        public static Material Create(string name, Color color, float emission = 0f, float smoothness = 0.2f)
+        /// <param name="track">False for cached app-lifetime materials shared across scene reloads.</param>
+        public static Material Create(string name, Color color, float emission = 0f, float smoothness = 0.2f, bool track = true)
         {
             var baseMaterial = LoadBase();
             var material = baseMaterial != null
@@ -20,7 +21,7 @@ namespace RuneDefense.Runtime
 
             material.name = name;
             material.enableInstancing = true;
-            RuntimeResources.Track(material);
+            if (track) RuntimeResources.Track(material);
             material.SetColor(Shader.PropertyToID("_BaseColor"), color);
             material.SetFloat("_Smoothness", smoothness);
 

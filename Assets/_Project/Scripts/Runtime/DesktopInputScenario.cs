@@ -97,7 +97,7 @@ namespace RuneDefense.Runtime
             EyeCapture.Capture(runtime.BoardTransform, ScenarioRunner.OutputFolder + "/eye_tutorial.png");
 
             var mana0 = runtime.Context.Economy.Mana;
-            var units0 = runtime.transform.Find("Units").childCount;
+            var units0 = runtime.UnitCount;
             var archer = runtime.Definitions[0];
             ShelfItem shelfArcher = null;
             foreach (var item in FindObjectsByType<ShelfItem>())
@@ -114,7 +114,7 @@ namespace RuneDefense.Runtime
             yield return MoveMouse(cellWorld, 4);
             Capture("drag");
             yield return Press(false);
-            var units1 = runtime.transform.Find("Units").childCount;
+            var units1 = runtime.UnitCount;
             Check($"drop places one unit ({units0}->{units1})", units1 == units0 + 1);
             Check($"mana spent once ({mana0}->{runtime.Context.Economy.Mana})",
                 runtime.Context.Economy.Mana == mana0 - archer.manaCost);
@@ -127,7 +127,7 @@ namespace RuneDefense.Runtime
             yield return MoveMouseScreen(new Vector2(5f, 5f), 3);
             yield return Press(false);
             Check("release outside board cancels", !placer.IsHolding &&
-                runtime.transform.Find("Units").childCount == units1 && runtime.Context.Economy.Mana == mana1);
+                runtime.UnitCount == units1 && runtime.Context.Economy.Mana == mana1);
 
             // 4. Esc cancels a carry.
             yield return MoveMouse(shelfArcher.transform.position + runtime.BoardTransform.up * 0.03f, 2);
@@ -135,14 +135,14 @@ namespace RuneDefense.Runtime
             yield return Key(UnityEngine.InputSystem.Key.Escape);
             Check("Esc cancels carry", !placer.IsHolding);
             yield return Press(false);
-            Check("no unit after Esc", runtime.transform.Find("Units").childCount == units1);
+            Check("no unit after Esc", runtime.UnitCount == units1);
 
             // 5. Merge: a second archer from the shelf onto the first one.
             var placed = (Gameplay.Combat.Unit)GetOccupant(runtime, cell);
             var mana2 = runtime.Context.Economy.Mana;
             yield return Drag(shelfArcher.transform.position + runtime.BoardTransform.up * 0.03f, cellWorld);
             Check($"shelf drop on same unit merges (level {placed.Level})", placed.Level == 2 &&
-                runtime.transform.Find("Units").childCount == units1 && runtime.Context.Economy.Mana == mana2 - archer.manaCost);
+                runtime.UnitCount == units1 && runtime.Context.Economy.Mana == mana2 - archer.manaCost);
 
             // 6. Lift the placed unit and move it to another free cell.
             var target = FindFreeCell(runtime, cell);
@@ -170,6 +170,23 @@ namespace RuneDefense.Runtime
             yield return ClickButton("TutorialSkip");
             Check("tutorial finished by Дальше", hints.CurrentStep == 0);
             yield return Key(UnityEngine.InputSystem.Key.Escape);
+
+            // Slap: right click on the first goblin that walks onto the board.
+            var waitFrames = 0;
+            while (runtime.Context.Registry.ActiveCount == 0 && waitFrames++ < 600) yield return null;
+            var enemy = runtime.Context.Registry.ActiveCount > 0 ? runtime.Context.Registry.Active[0] : null;
+            if (enemy != null)
+            {
+                var manaBefore = runtime.Context.Economy.Mana;
+                yield return MoveMouse(enemy.transform.position + runtime.BoardTransform.up * 0.025f, 1);
+                _rightButton = true;
+                yield return Press(false);
+                _rightButton = false;
+                yield return Press(false);
+                Check($"slap kills a goblin for {runtime.Slap.manaCost} mana", !enemy.IsAlive &&
+                    runtime.Context.Economy.Mana <= manaBefore - runtime.Slap.manaCost + 4 + 2);
+            }
+            else Check("an enemy appeared for the slap test", false);
             yield return ClickButton("Pause");
             Check("ПАУЗА pauses", runtime.IsPaused);
             yield return null;
@@ -283,9 +300,11 @@ namespace RuneDefense.Runtime
         private ushort _buttons;
         private Vector2 _position;
 
+        private bool _rightButton;
+
         private IEnumerator Press(bool down)
         {
-            _buttons = (ushort)(down ? 1 : 0);
+            _buttons = (ushort)((down ? 1 : 0) | (_rightButton ? 2 : 0));
             InputSystem.QueueStateEvent(_mouse, new MouseState { position = _position, buttons = _buttons });
             yield return null;
             yield return null;

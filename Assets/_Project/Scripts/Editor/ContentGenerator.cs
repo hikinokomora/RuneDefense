@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using RuneDefense.Gameplay.Combat;
 using RuneDefense.Gameplay.Data;
+using RuneDefense.Runtime;
 using UnityEditor;
 using UnityEngine;
 
@@ -68,7 +69,7 @@ namespace RuneDefense.Editor
             var goblinDef = CreateEnemyDefinition("Goblin", "Гоблин", goblin, 50f, 0.7f, 5, 4, false, SlapResponse.Kill, 0f);
             var orcDef = CreateEnemyDefinition("Orc", "Орк", orc, 200f, 0.42f, 10, 12, false, SlapResponse.FinishWounded, 7f);
             var wraithDef = CreateEnemyDefinition("Wraith", "Призрак", wraith, 70f, 0.95f, 8, 7, true, SlapResponse.FinishWounded, 0f);
-            var trollDef = CreateEnemyDefinition("Troll", "Тролль", troll, 1000f, 0.33f, 40, 60, false, SlapResponse.Chip, 10f);
+            var trollDef = CreateEnemyDefinition("Troll", "Тролль", troll, 1000f, 0.33f, 30, 60, false, SlapResponse.Chip, 10f);
 
             // Units: cost, damage per hit/tick, range in cells, interval, kind, aoe radius (unused), slow factor.
             var archerDef = CreateUnitDefinition("Archer", "Лучник", archer, 35, 10f, 1.5f, 0.8f,
@@ -156,12 +157,44 @@ namespace RuneDefense.Editor
             endlessLevel.endless = endless;
             EditorUtility.SetDirty(endlessLevel);
 
+            // Diorama themes: forest, ash wasteland, ice citadel, dusk siege.
+            SetTheme(level, new BoardTheme());
+            SetTheme(AssetDatabase.LoadAssetAtPath<LevelConfig>($"{DataFolder}/Levels/Level2.asset"), new BoardTheme
+            {
+                // Dark ash for build cells, warm brick road: placement must read at a glance.
+                ground = new Color(0.13f, 0.12f, 0.12f), groundAlt = new Color(0.17f, 0.15f, 0.14f),
+                road = new Color(0.55f, 0.36f, 0.25f), roadAlt = new Color(0.47f, 0.3f, 0.21f),
+                earth = new Color(0.15f, 0.11f, 0.09f), wall = new Color(0.34f, 0.31f, 0.3f),
+                wallTop = new Color(0.25f, 0.22f, 0.21f), flame = new Color(1f, 0.35f, 0.08f)
+            });
+            SetTheme(AssetDatabase.LoadAssetAtPath<LevelConfig>($"{DataFolder}/Levels/Level3.asset"), new BoardTheme
+            {
+                ground = new Color(0.78f, 0.84f, 0.88f), groundAlt = new Color(0.69f, 0.77f, 0.83f),
+                road = new Color(0.42f, 0.5f, 0.58f), roadAlt = new Color(0.36f, 0.44f, 0.52f),
+                earth = new Color(0.3f, 0.34f, 0.4f), wall = new Color(0.58f, 0.66f, 0.74f),
+                wallTop = new Color(0.47f, 0.55f, 0.64f), flame = new Color(0.45f, 0.85f, 1f)
+            });
+            SetTheme(endlessLevel, new BoardTheme
+            {
+                ground = new Color(0.22f, 0.27f, 0.2f), groundAlt = new Color(0.26f, 0.3f, 0.22f),
+                road = new Color(0.38f, 0.35f, 0.42f), roadAlt = new Color(0.32f, 0.29f, 0.36f),
+                earth = new Color(0.17f, 0.14f, 0.16f), wall = new Color(0.4f, 0.38f, 0.43f),
+                wallTop = new Color(0.31f, 0.29f, 0.34f), flame = new Color(0.75f, 0.45f, 1f)
+            });
+
             DeleteLegacyWaves();
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
 
             Debug.Log($"[Content] generated: 4 enemies, 4 units, 3 campaign levels, endless, slap cost {slap.manaCost}, level '{level.name}'");
             if (Application.isBatchMode) EditorApplication.Exit(0);
+        }
+
+        private static void SetTheme(LevelConfig level, BoardTheme theme)
+        {
+            if (level == null) return;
+            level.theme = theme;
+            EditorUtility.SetDirty(level);
         }
 
         private struct GroupSpec
@@ -367,6 +400,7 @@ namespace RuneDefense.Editor
             var go = MiniatureAssets.Create(name);
             go.name = name;
             go.AddComponent<Enemy>();
+            go.AddComponent<HitFlash>();
 
             var path = $"{EnemyPrefabFolder}/{name}.prefab";
             var prefab = PrefabUtility.SaveAsPrefabAsset(go, path);

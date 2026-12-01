@@ -126,6 +126,7 @@ namespace RuneDefense.Runtime
             runtime.Play();
             yield return null;
             Capture(camera, "start");
+            EyeCapture.Capture(runtime.BoardTransform, $"{OutputFolder}/{RunName}_eye_start.png");
             Log($"level={runtime.LevelIndex} '{runtime.Context.Level.name}' mana={runtime.Context.Economy.Mana} " +
                 $"board={runtime.BoardTransform.position} scale={runtime.BoardTransform.lossyScale.x:0.00}");
 
@@ -166,6 +167,7 @@ namespace RuneDefense.Runtime
                 if (shot < CaptureTimes.Length && gameTime >= CaptureTimes[shot])
                 {
                     Capture(camera, $"t{CaptureTimes[shot]:0}");
+                    EyeCapture.Capture(runtime.BoardTransform, $"{OutputFolder}/{RunName}_eye_t{CaptureTimes[shot]:0}.png");
                     shot++;
                 }
             }

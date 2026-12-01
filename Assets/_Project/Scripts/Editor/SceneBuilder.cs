@@ -54,7 +54,8 @@ namespace RuneDefense.Editor
 
             var crystalSpawn = new GameObject("CrystalSpawn");
             crystalSpawn.transform.SetParent(app.transform, false);
-            crystalSpawn.transform.localPosition = Vector3.up * 0.004f;
+            // Top of the stone dais BoardView builds under the crystal.
+            crystalSpawn.transform.localPosition = Vector3.up * 0.0065f;
 
             var runtime = app.AddComponent<GameRuntime>();
             SetRef(runtime, "level", level);
@@ -119,6 +120,9 @@ namespace RuneDefense.Editor
             var mrRig = rigGo.AddComponent<MrRig>();
             SetRef(mrRig, "cameraRig", rig);
             SetRef(mrRig, "passthroughLayer", passthrough);
+            var mood = rigGo.AddComponent<PassthroughMood>();
+            SetRef(mood, "layer", passthrough);
+            SetRef(mood, "runtime", runtime);
 
             var tracker = new GameObject("EnvironmentRaycast");
             tracker.transform.SetParent(xrRoot.transform, false);

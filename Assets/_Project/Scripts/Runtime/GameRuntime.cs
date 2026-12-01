@@ -88,8 +88,10 @@ namespace RuneDefense.Runtime
         private Transform _unitRoot;
         private AudioDirector _audio;
         private FxPool _fx;
+        private CombatFx _combatFx;
         private int _levelIndex;
         private readonly List<Unit> _units = new List<Unit>(32);
+        private readonly Dictionary<UnitDefinition, Stack<Unit>> _unitPool = new Dictionary<UnitDefinition, Stack<Unit>>(4);
         private float _nextSlap;
 
         private void Start()
@@ -142,6 +144,7 @@ namespace RuneDefense.Runtime
 
             Context = new GameContext();
             Context.Initialize(level, Grid, _enemyRoot, _unitRoot);
+            PrewarmUnits();
 
             var crystal = crystalPrefab != null
                 ? Instantiate(crystalPrefab, ResolveCrystalPosition(), boardView != null ? boardView.transform.rotation : Quaternion.identity, transform)
@@ -301,11 +304,10 @@ namespace RuneDefense.Runtime
                 return false;
             }
 
-            var instance = Instantiate(definition.prefab, _unitRoot);
-            var unit = instance.GetComponent<Unit>();
+            var unit = TakeUnit(definition);
             if (!Grid.TryOccupy(cell, unit))
             {
-                ObjectUtility.Destroy(instance);
+                ReturnUnit(unit);
                 return false;
             }
 
@@ -469,7 +471,56 @@ namespace RuneDefense.Runtime
             if (unit == null) return;
             _units.Remove(unit);
             if (Grid != null) Grid.Release(unit.Cell);
-            ObjectUtility.Destroy(unit.gameObject);
+            ReturnUnit(unit);
+        }
+
+        /// <summary>Creates the unit pool once per session so placing never instantiates during play.</summary>
+        private void PrewarmUnits()
+        {
+            var perType = Mathf.CeilToInt(PerformanceBudget.MaxUnits / (float)Mathf.Max(1, units.Length));
+            for (var d = 0; d < units.Length; d++)
+            {
+                var definition = units[d];
+                if (definition == null || definition.prefab == null) continue;
+                for (var i = 0; i < perType; i++) ReturnUnit(CreateUnit(definition));
+            }
+        }
+
+        private Unit CreateUnit(UnitDefinition definition)
+        {
+            var instance = Instantiate(definition.prefab, _unitRoot);
+            instance.name = definition.name;
+            instance.SetActive(false);
+            return instance.GetComponent<Unit>();
+        }
+
+        private Unit TakeUnit(UnitDefinition definition)
+        {
+            if (_unitPool.TryGetValue(definition, out var stack) && stack.Count > 0) return stack.Pop();
+            return CreateUnit(definition);
+        }
+
+        private void ReturnUnit(Unit unit)
+        {
+            var definition = unit.Definition;
+            unit.ResetForPool();
+            unit.transform.localScale = Vector3.one;
+            unit.gameObject.SetActive(false);
+            if (definition == null)
+            {
+                // Freshly created: find its type by prefab name.
+                for (var d = 0; d < units.Length; d++)
+                    if (units[d] != null && units[d].name == unit.name) definition = units[d];
+            }
+
+            if (definition == null) return;
+            if (!_unitPool.TryGetValue(definition, out var stack))
+            {
+                stack = new Stack<Unit>(8);
+                _unitPool[definition] = stack;
+            }
+
+            stack.Push(unit);
         }
 
         private void WireAudio(Crystal crystal)
@@ -488,17 +539,35 @@ namespace RuneDefense.Runtime
                 _audio.Play(AudioDirector.Sfx.EnemyDeath);
             };
 
+            _combatFx = GetComponent<CombatFx>();
+            if (_combatFx == null) _combatFx = gameObject.AddComponent<CombatFx>();
+            _combatFx.SetScale(BoardTransform.lossyScale.x);
+
             Context.EnemyEvents.OnDamaged = (enemy, amount) =>
             {
-                if (enemy != null && _fx != null) _fx.Play(enemy.transform.position, false);
+                if (enemy == null) return;
+                var flash = enemy.GetComponent<HitFlash>();
+                if (flash != null) flash.Flash();
             };
 
-            Context.UnitEvents.OnAttack = unit => _audio.Play(unit.Definition.attackKind == UnitAttackKind.SingleTarget
-                ? AudioDirector.Sfx.Shot : AudioDirector.Sfx.Hit);
+            Context.UnitEvents.OnAttack = unit =>
+            {
+                _audio.Play(unit.Definition.attackKind == UnitAttackKind.SingleTarget ? AudioDirector.Sfx.Shot : AudioDirector.Sfx.Hit);
+                _combatFx.OnAttack(unit, Grid.CellSize);
+            };
 
             if (crystal != null) crystal.HealthChanged += (hp, max) => _audio.Play(AudioDirector.Sfx.CrystalHit);
-            UnitPlaced += _ => _audio.Play(AudioDirector.Sfx.Place);
-            UnitMerged += _ => _audio.Play(AudioDirector.Sfx.Summon);
+            UnitPlaced += unit =>
+            {
+                _audio.Play(AudioDirector.Sfx.Place);
+                _combatFx.PlayRing(unit.transform.position, Grid.CellSize * 0.45f, new Color(1f, 0.8f, 0.4f));
+            };
+            UnitMerged += unit =>
+            {
+                _audio.Play(AudioDirector.Sfx.Summon);
+                _combatFx.PlayRing(unit.transform.position, Grid.CellSize * 0.8f, new Color(0.35f, 0.85f, 1f));
+            };
+            Slapped += (position, killed) => _combatFx.PlayRing(position, Grid.CellSize * 0.35f, Color.white);
             Notice += _ => _audio.Play(AudioDirector.Sfx.Denied);
         }
 

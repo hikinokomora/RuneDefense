@@ -10,6 +10,7 @@ GameObject:
   m_Component:
   - component: {fileID: 4655019203904306649}
   - component: {fileID: 16572350081155099}
+  - component: {fileID: 477199590310549425}
   m_Layer: 0
   m_Name: Wraith
   m_TagString: Untagged
@@ -45,6 +46,18 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e7f3f38eba3c8ed4f904897f27c82f08, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::RuneDefense.Gameplay.Combat.Enemy
+--- !u!114 &477199590310549425
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1975777409551696763}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 99ec2dc4d60c3b8439bbe06b65bedaae, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::RuneDefense.Runtime.HitFlash
 --- !u!1 &4527918376094743691
 GameObject:
   m_ObjectHideFlags: 0

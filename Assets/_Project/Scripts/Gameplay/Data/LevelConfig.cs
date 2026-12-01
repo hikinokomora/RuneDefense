@@ -44,6 +44,9 @@ namespace RuneDefense.Gameplay.Data
         [Tooltip("Waves in play order. Endless levels may leave this empty; waves are generated after it.")]
         public List<WaveDefinition> waves = new List<WaveDefinition>(8);
 
+        [Tooltip("Diorama colours of this level (ground, road, walls, torches).")]
+        public BoardTheme theme = new BoardTheme();
+
         [Tooltip("Set for the endless siege: waves continue forever by this curve.")]
         public EndlessConfig endless;
 
