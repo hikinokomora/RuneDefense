@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: Orc
   m_EditorClassIdentifier: Assembly-CSharp::RuneDefense.Gameplay.Data.EnemyDefinition
   displayNameRu: "\u041E\u0440\u043A"
+  chunkColor: {r: 0.4, g: 0.47, b: 0.33, a: 1}
   prefab: {fileID: 5784675433794615332, guid: c1dba3153b5fb854d9fd61efd500a5ff, type: 3}
   maxHealth: 200
   speedCellsPerSecond: 0.42

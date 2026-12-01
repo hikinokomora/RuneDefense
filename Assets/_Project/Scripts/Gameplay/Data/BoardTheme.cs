@@ -3,7 +3,19 @@ using UnityEngine;
 
 namespace RuneDefense.Gameplay.Data
 {
-    /// <summary>Colours of a level's diorama: ground tiles, cobbled road, wall stone and torch flames.</summary>
+    /// <summary>Landscape around the board: decides the props outside the walls and the weather over it.</summary>
+    public enum BoardBiome
+    {
+        Forest,
+        Ash,
+        Ice,
+        Dusk
+    }
+
+    /// <summary>
+    /// Look of a level's diorama: ground tiles, cobbled road, wall stone, torch flames, plus the biome props
+    /// (trees, rocks, ice spikes, crystals) and their weather (fireflies, ash and embers, snow, motes).
+    /// </summary>
     [Serializable]
     public sealed class BoardTheme
     {
@@ -15,5 +27,16 @@ namespace RuneDefense.Gameplay.Data
         public Color wall = new Color(0.48f, 0.47f, 0.45f);
         public Color wallTop = new Color(0.38f, 0.37f, 0.36f);
         public Color flame = new Color(1f, 0.55f, 0.15f);
+
+        [Header("Biome")]
+        public BoardBiome biome = BoardBiome.Forest;
+        [Tooltip("Main prop colour (tree crowns, rocks, ice, standing stones).")]
+        public Color decor = new Color(0.2f, 0.38f, 0.2f);
+        [Tooltip("Second prop colour (trunks, snow, dead wood).")]
+        public Color decorAlt = new Color(0.33f, 0.22f, 0.13f);
+        [Tooltip("Glowing accent (lava cracks, magic crystals) and the weather sparks.")]
+        public Color accent = new Color(0.85f, 1f, 0.45f);
+        [Tooltip("Colour of slowly falling weather (ash, snow); unused in forest and dusk.")]
+        public Color weather = new Color(0.9f, 0.9f, 0.9f);
     }
 }

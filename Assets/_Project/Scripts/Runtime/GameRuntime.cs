@@ -53,6 +53,10 @@ namespace RuneDefense.Runtime
         [Header("Finger slap")]
         [SerializeField] private SlapSettings slap;
 
+        [Header("Dragon raid")]
+        [SerializeField] private DragonSettings dragonSettings;
+        [SerializeField] private GameObject dragonPrefab;
+
         /// <summary>Raised once with true on victory, false on defeat.</summary>
         public event Action<bool> Finished;
         public event Action<Flow> FlowChanged;
@@ -99,6 +103,8 @@ namespace RuneDefense.Runtime
         }
 
         public FusionBook Fusion => fusion;
+        /// <summary>Dragon raid of this session (null before the session starts).</summary>
+        public DragonEvent Dragon { get; private set; }
         public int UnitCount => _units.Count;
         /// <summary>Placed defenders (read-only view for presentation).</summary>
         public IReadOnlyList<Unit> Units => _units;
@@ -114,6 +120,8 @@ namespace RuneDefense.Runtime
         private AudioDirector _audio;
         private FxPool _fx;
         private CombatFx _combatFx;
+        private DeathFx _death;
+        private FinaleFx _finale;
         private UnitDefinition[] _shelf;
         private int _levelIndex;
         private readonly List<Unit> _units = new List<Unit>(32);
@@ -240,6 +248,7 @@ namespace RuneDefense.Runtime
         private void Update()
         {
             if (State == Flow.Playing) TickSession(Time.deltaTime);
+            if (State != Flow.Paused) MiniatureMotion.TickAll(Time.time, Time.deltaTime);
         }
 
         /// <summary>Advances the session by one step while playing.</summary>
@@ -275,6 +284,11 @@ namespace RuneDefense.Runtime
         {
             return definition != null && Context != null && Context.Economy.Mana >= definition.manaCost;
         }
+
+        public bool CanAfford(int cost) => Context != null && Context.Economy.Mana >= cost;
+
+        /// <summary>Spends mana for a non-unit action (spells); false when there is not enough.</summary>
+        public bool SpendMana(int cost) => Context != null && Context.Economy.TrySpend(cost);
 
         /// <summary>
         /// What dropping a figurine (carried == null, level 1) or a carried unit on the cell would do.
@@ -615,10 +629,24 @@ namespace RuneDefense.Runtime
             _fx = GetComponent<FxPool>();
             if (_fx == null) _fx = gameObject.AddComponent<FxPool>();
 
+            _death = GetComponent<DeathFx>();
+            if (_death == null) _death = gameObject.AddComponent<DeathFx>();
+            _death.Initialize(BoardTransform.lossyScale.x, BoardTransform.position.y);
+            _finale = GetComponent<FinaleFx>();
+            if (_finale == null) _finale = gameObject.AddComponent<FinaleFx>();
+
             var previousDied = Context.EnemyEvents.OnDied;
             Context.EnemyEvents.OnDied = enemy =>
             {
-                if (enemy != null && _fx != null) _fx.Play(enemy.transform.position, true);
+                if (enemy != null)
+                {
+                    var definition = enemy.Definition;
+                    if (definition != null)
+                        _death.Play(enemy.transform.position, definition.chunkColor, definition.manaReward,
+                            Mathf.Clamp(Mathf.Sqrt(definition.maxHealth / 60f), 1f, 2.2f));
+                    else if (_fx != null) _fx.Play(enemy.transform.position, true);
+                }
+
                 previousDied?.Invoke(enemy);
                 _audio.Play(AudioDirector.Sfx.EnemyDeath);
             };
@@ -631,11 +659,18 @@ namespace RuneDefense.Runtime
             if (paths == null) paths = gameObject.AddComponent<PathPreview>();
             paths.Initialize(this);
 
+            Dragon = GetComponent<DragonEvent>();
+            if (Dragon == null) Dragon = gameObject.AddComponent<DragonEvent>();
+            Dragon.Initialize(this, dragonSettings, dragonPrefab);
+            var caster = GetComponent<SpellCaster>();
+            if (caster != null) caster.ExtraTarget = Dragon.TryHit;
+
             Context.EnemyEvents.OnDamaged = (enemy, amount) =>
             {
                 if (enemy == null) return;
                 var flash = enemy.GetComponent<HitFlash>();
                 if (flash != null) flash.Flash();
+                if (enemy.TryGetComponent<MiniatureMotion>(out var motion)) motion.Kick(0.6f);
                 var bar = enemy.GetComponent<EnemyHealthBar>();
                 if (bar != null) bar.Refresh(enemy.Hp / Mathf.Max(1f, enemy.MaxHp));
             };
@@ -644,6 +679,8 @@ namespace RuneDefense.Runtime
             {
                 _audio.Play(AttackSound(unit.Definition.fx));
                 _combatFx.OnAttack(unit, Grid.CellSize);
+                if (unit.TryGetComponent<MiniatureMotion>(out var motion))
+                    motion.Kick(unit.Definition.fx == UnitFx.Frost ? 0.25f : unit.Definition.fx == UnitFx.Slam || unit.Definition.fx == UnitFx.Boulder ? 1f : 0.7f);
             };
             Context.UnitEvents.OnImpact = (unit, point) =>
             {
@@ -733,6 +770,8 @@ namespace RuneDefense.Runtime
             var hp = Context.Crystal != null ? Context.Crystal.Hp : 0;
             if (!VerificationMode) SaveService.RecordVictory(_levelIndex, hp, library != null ? library.CampaignCount : 1);
             _audio?.Play(AudioDirector.Sfx.Victory);
+            if (_finale != null && Context.Crystal != null) _finale.Play(Context.Crystal.transform.position, BoardTransform.lossyScale.x);
+            MiniatureMotion.CheerAll(4f, false);
             Debug.Log($"[GameRuntime] victory: crystal {hp} HP, level {_levelIndex + 1}");
             SetFlow(Flow.Result);
             Finished?.Invoke(true);
@@ -751,6 +790,8 @@ namespace RuneDefense.Runtime
             }
 
             _audio?.Play(AudioDirector.Sfx.Defeat);
+            if (boardView != null) boardView.SetTorchesLit(false);
+            MiniatureMotion.CheerAll(4f, true);
             Debug.Log("[GameRuntime] defeat: crystal destroyed");
             SetFlow(Flow.Result);
             Finished?.Invoke(false);

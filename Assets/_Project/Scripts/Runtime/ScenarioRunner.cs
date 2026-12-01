@@ -225,6 +225,9 @@ namespace RuneDefense.Runtime
             Time.timeScale = 1f;
             yield return null;
             EyeCapture.Capture(runtime.BoardTransform, $"{OutputFolder}/{RunName}_eye_end.png");
+            // Finale (fireworks or torches dying) a moment later.
+            yield return new WaitForSecondsRealtime(1.3f);
+            EyeCapture.Capture(runtime.BoardTransform, $"{OutputFolder}/{RunName}_eye_finale.png");
             var outcome = runtime.Won ? "VICTORY" : runtime.IsGameOver ? "DEFEAT" : "TIMEOUT";
             var ctx = runtime.Context;
             Finish(outcome, $"level={runtime.LevelIndex} duration={gameTime:0}s wave={ctx.Waves.CurrentWaveIndex + 1}/{ctx.Waves.WaveCount} " +
@@ -239,6 +242,8 @@ namespace RuneDefense.Runtime
         public string BotSummary { get; private set; } = "";
         private readonly System.Collections.Generic.Dictionary<string, int> _placedByType = new System.Collections.Generic.Dictionary<string, int>();
         private int _merges;
+        private bool _loggedNoChoice;
+        private int _failedPlacements;
 
         /// <summary>
         /// Road samples within range, with diminishing returns (^0.8): a single-target unit cannot use all of a
@@ -383,7 +388,17 @@ namespace RuneDefense.Runtime
                 }
             }
 
-            if (bestDef == null) return false;
+            if (bestDef == null)
+            {
+                if (!_loggedNoChoice)
+                {
+                    _loggedNoChoice = true;
+                    Log($"bot: no candidate (defs={defs.Length} cells={cells.Count} roadSamples={_roadSamples.Count} mix={_hpShare.Count})");
+                }
+
+                return false;
+            }
+
             var chosen = bestDef;
             var target = bestCell;
             if (bestDef.manaCost > mana)
@@ -398,7 +413,17 @@ namespace RuneDefense.Runtime
 
             _waitingSince = -1f;
             var merging = grid.TryGetCell(target, out var targetData) && targetData.occupant != null;
-            if (!runtime.TryPlace(chosen, target)) return false;
+            if (!runtime.TryPlace(chosen, target))
+            {
+                if (_failedPlacements++ < 3)
+                {
+                    runtime.EvaluateDrop(chosen, 1, null, target, out var reason);
+                    Log($"bot: TryPlace {chosen.name} at {target} failed: {reason ?? "?"} state={runtime.State} mana={mana}");
+                }
+
+                return false;
+            }
+
             if (merging) _merges++;
             _placedByType[chosen.name] = (_placedByType.TryGetValue(chosen.name, out var n) ? n : 0) + 1;
             return true;

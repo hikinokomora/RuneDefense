@@ -209,11 +209,8 @@ namespace RuneDefense.Runtime
                         0.09f, 0.014f, false);
                     break;
                 case UnitFx.Meteor:
-                    var fall = unit.LastTargetPosition + (origin - unit.LastTargetPosition).normalized * (0.08f * _scale) +
-                               Vector3.up * (0.4f * _scale);
-                    var duration = Mathf.Max(0.2f, definition.castDelaySeconds);
-                    LobFrom(fall, unit.LastTargetPosition, duration, 0f, 0.03f, true);
-                    Flash(unit.LastTargetPosition, definition.aoeRadiusCells * cellSize * 2.4f, MeteorColor * 1.5f, duration, true);
+                    var side = (origin - unit.LastTargetPosition).normalized;
+                    Meteor(unit.LastTargetPosition, side, definition.aoeRadiusCells * cellSize, definition.castDelaySeconds, 0.03f);
                     Flash(origin + Vector3.up * 0.002f * _scale, cellSize * 1.2f, new Color(1f, 0.5f, 0.9f), 0.5f, false);
                     break;
                 case UnitFx.Fire:
@@ -235,11 +232,7 @@ namespace RuneDefense.Runtime
             var radius = definition.aoeRadiusCells * cellSize;
             if (definition.fx == UnitFx.Meteor)
             {
-                LastMeteorImpactTime = Time.time;
-                PlayRing(point, radius, MeteorColor * 1.4f);
-                PlayRing(point, radius * 0.55f, new Color(1f, 0.9f, 0.5f) * 1.4f);
-                Flash(point, radius * 3.6f, new Color(1f, 0.5f, 0.15f) * 2.2f, 0.7f, false);
-                Flash(point, radius * 1.4f, new Color(1f, 0.9f, 0.6f) * 2f, 0.25f, false);
+                MeteorBlast(point, radius);
             }
             else
             {
@@ -247,6 +240,28 @@ namespace RuneDefense.Runtime
                 PlayRing(point, radius * 0.5f, new Color(0.85f, 0.75f, 0.55f));
                 Flash(point, radius * 2.2f, new Color(0.9f, 0.7f, 0.45f) * 1.1f, 0.35f, false);
             }
+        }
+
+        /// <summary>Plain arrow between two points (defenders shooting at the dragon).</summary>
+        public void ShootArrow(Vector3 from, Vector3 to) => Shoot(from, to, ArrowSeconds * 1.6f, 0.01f, SteelColor, 0.3f);
+
+        /// <summary>Meteor falling onto the point with a swelling target mark; the blast is <see cref="MeteorBlast"/>.</summary>
+        public void Meteor(Vector3 target, Vector3 fromSide, float radius, float delay, float size)
+        {
+            var fall = target + fromSide * (0.08f * _scale) + Vector3.up * (0.4f * _scale);
+            var duration = Mathf.Max(0.2f, delay);
+            LobFrom(fall, target, duration, 0f, size, true);
+            Flash(target, radius * 2.4f, MeteorColor * 1.5f, duration, true);
+        }
+
+        public void MeteorBlast(Vector3 point, float radius)
+        {
+            LastImpactTime = Time.time;
+            LastMeteorImpactTime = Time.time;
+            PlayRing(point, radius, MeteorColor * 1.4f);
+            PlayRing(point, radius * 0.55f, new Color(1f, 0.9f, 0.5f) * 1.4f);
+            Flash(point, radius * 3.6f, new Color(1f, 0.5f, 0.15f) * 2.2f, 0.7f, false);
+            Flash(point, radius * 1.4f, new Color(1f, 0.9f, 0.6f) * 2f, 0.25f, false);
         }
 
         private void Shoot(Vector3 from, Vector3 to, float duration, float arc, Color tip, float emission)

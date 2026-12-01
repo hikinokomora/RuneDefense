@@ -102,6 +102,7 @@ GameObject:
   - component: {fileID: 9189743590930102009}
   - component: {fileID: 9149540899309731046}
   - component: {fileID: 2299547319132600254}
+  - component: {fileID: 848751595703198488}
   m_Layer: 0
   m_Name: Orc
   m_TagString: Untagged
@@ -161,3 +162,16 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f86a14c17d0337b49a2d96ad67dcc991, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::RuneDefense.Runtime.EnemyHealthBar
+--- !u!114 &848751595703198488
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5784675433794615332}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6a660b1390ce2484c8e3b9438fa31015, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::RuneDefense.Runtime.MiniatureMotion
+  gait: 2

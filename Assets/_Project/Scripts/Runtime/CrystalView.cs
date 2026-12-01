@@ -34,6 +34,8 @@ namespace RuneDefense.Runtime
         private MaterialPropertyBlock _block;
         private Transform _visual;
         private Vector3 _visualBase;
+        private Quaternion _visualRotation = Quaternion.identity;
+        private Vector3 _visualScale = Vector3.one;
         private Renderer _glow;
         private Shard[] _shards;
         private Vector3 _hitDirection = Vector3.forward;
@@ -51,6 +53,8 @@ namespace RuneDefense.Runtime
             _block = new MaterialPropertyBlock();
             _visual = transform.childCount > 0 ? transform.GetChild(0) : transform;
             _visualBase = _visual.localPosition;
+            _visualRotation = _visual.localRotation;
+            _visualScale = _visual.localScale;
             _random = new System.Random(7919);
             _crystal.HealthChanged += HandleHit;
             _crystal.Destroyed += HandleDestroyed;
@@ -145,8 +149,12 @@ namespace RuneDefense.Runtime
             }
 
             _visual.localPosition = _visualBase + _hitDirection * (0.006f * wobble);
-            _visual.localRotation = Quaternion.AngleAxis(14f * wobble, tiltAxis);
-            _visual.localScale = new Vector3(scale * (2f - squash), scale * squash, scale * (2f - squash));
+            _visual.localRotation = Quaternion.AngleAxis(14f * wobble, tiltAxis) * _visualRotation;
+            // Squash only vertically in parent space; the model axes may be rotated by the importer.
+            var up = Quaternion.Inverse(_visualRotation) * Vector3.up;
+            var factor = new Vector3(Mathf.Lerp(2f - squash, squash, Mathf.Abs(up.x)), Mathf.Lerp(2f - squash, squash, Mathf.Abs(up.y)),
+                Mathf.Lerp(2f - squash, squash, Mathf.Abs(up.z)));
+            _visual.localScale = Vector3.Scale(_visualScale, factor * scale);
 
             var tint = Color.Lerp(Color.white, new Color(1.4f, 0.55f, 0.5f), danger * (0.6f + 0.4f * pulse));
             if (Time.time < _flashUntil) tint = new Color(1.8f, 1.2f, 1.2f);

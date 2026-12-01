@@ -62,3 +62,9 @@
 | 7 | Свет: тёплое солнце, trilight ambient, световые пятна `RuneDefense/Glow` | done (редактор) | факелы, кристалл, порталы, удары (`show10_L0_eye_impact0.png`) | стоимость на Quest не замерена |
 | 7 | Баланс после новых юнитов | partial | `smart10`: L1 победа 70 HP, L2 победа 77 HP, L3 поражение (бот берёт одних арбалетчиков); `classic10_L2`: L3 победа 55 HP старыми юнитами; `lazy10_L0`: поражение; арбалетчик 55/34/1.8 → 60/32/2.0 после `smart7` | бот завышает дальнобойных; живой плейтест |
 | 7 | Индикация «можно улучшить» (`UpgradeHints`) | done | `desktop_input.log`: `upgrade chevron over the archer`, `carried archer highlights the archer as merge target`; `eye_upgrade_idle.png`, `eye_upgrade_target.png` | - |
+| 8 | Живые миниатюры (`MiniatureMotion`) | done (редактор) | походки врагов, отдача юнитов, ликование; баг импортного поворота найден по снимку `juice1_L1_eye_t120.png` и исправлен (заодно перевёрнутый кристалл) | на Quest не смотрено |
+| 8 | Смерть врага: осколки и капли маны (`DeathFx`) | done | `juice1_*` прогоны, снимки | - |
+| 8 | Биомы поля и погода | done | лес/пустошь/цитадель: `juice1_L0_eye_finale.png`, `juice1_L1_eye_t120.png`, `juice1_L2_eye_finale.png` | стоимость частиц на Quest не замерена |
+| 8 | Финалы: салют / гаснущие факелы | done | `juice1_L0_eye_finale.png` (салют), `juice1_L2_eye_finale.png` (факелы погасли) | - |
+| 8 | Заклинания: метеор, лёд, цепная молния (ADR-023) | done (ПК) | `desktop_input.log`: key 8 ice cast, lightning hits (28 → 0), meteor dragged from the stand, cooldown refused; `eye_spell_ice.png`, `eye_spell_lightning.png`, `eye_spell_meteor.png` | щипок сферы рукой - на Quest |
+| 8 | Драконий налёт (ADR-023) | done (ПК) | `desktop_input.log`: летит на 0.31 м, ПКМ-шлепок 320 → 275, пике, горят 2 клетки, сбит +47 маны; `eye_dragon.png`, `eye_dragon_dive.png`; `raid1`: 5 налётов за прогоны, L1 70 HP / L2 77 HP как до налётов | шлепок пальцем - на Quest |

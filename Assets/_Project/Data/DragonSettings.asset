@@ -1,0 +1,34 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a09e84a186a618f41ba34340dc96862d, type: 3}
+  m_Name: DragonSettings
+  m_EditorClassIdentifier: Assembly-CSharp::RuneDefense.Gameplay.Data.DragonSettings
+  campaignWaves: 0400000007000000i
+  endlessEvery: 6
+  maxHealth: 320
+  manaReward: 45
+  slapDamage: 45
+  slapCooldownSeconds: 0.6
+  volleyDamageShare: 0.35
+  volleyIntervalSeconds: 0.6
+  volleyMaxHeight: 0.15
+  sizeScale: 1.7
+  orbitRadius: {x: 0.42, y: 0.32}
+  orbitCentreZ: -0.08
+  orbitHeight: 0.3
+  lapSeconds: 8
+  laps: 2
+  diveSeconds: 2.6
+  diveHeight: 0.07
+  burnCells: 3
+  burnSeconds: 7
+  burnHasteBonus: 0.6

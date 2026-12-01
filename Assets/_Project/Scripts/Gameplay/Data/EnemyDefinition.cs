@@ -9,6 +9,9 @@ namespace RuneDefense.Gameplay.Data
         [Tooltip("Name shown in the UI (Russian).")]
         public string displayNameRu = "Гоблин";
 
+        [Tooltip("Colour of the chunks the figurine breaks into when it dies.")]
+        public Color chunkColor = new Color(0.45f, 0.6f, 0.25f);
+
         [Tooltip("Prefab pooled by the spawner.")]
         public GameObject prefab;
 

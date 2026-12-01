@@ -312,11 +312,49 @@ def mage():
     ico('Fire_orb',(.31,-.13,1.12),(.075,.075,.075),10,sub=2)
     ico('Spell_glow',(-.28,-.12,.50),(.05,.05,.05),10)
 
+def dragon():
+    # Body lies along Y, head toward -Y (the models' front); wings are a separate model (DragonWing).
+    ico('Body',(0,0,.36),(.22,.42,.2),11)
+    ico('Belly',(0,-.03,.27),(.16,.34,.12),3)
+    ico('Chest',(0,-.32,.42),(.18,.2,.18),11)
+    rod('Neck',(0,-.40,.46),(0,-.62,.66),.09,11,r2=.07)
+    ico('Head',(0,-.72,.70),(.11,.16,.10),11)
+    box('Snout',(0,-.88,.68),(.13,.16,.08),11,bevel=.2)
+    box('Jaw',(0,-.86,.61),(.11,.14,.04),0)
+    for s in (-1,1):
+        rod('Horn',(s*.06,-.66,.78),(s*.12,-.52,.93),.03,2,r2=0,n=5)
+        ico('Eye',(s*.075,-.82,.735),(.026,.02,.02),10)
+        rod('Front_leg',(s*.15,-.26,.30),(s*.17,-.36,.13),.05,11)
+        rod('Back_leg',(s*.16,.20,.28),(s*.20,.28,.11),.06,11)
+        ico('Claw',(s*.17,-.38,.11),(.05,.06,.03),2)
+        ico('Claw',(s*.20,.30,.09),(.05,.06,.03),2)
+    rod('Tail_1',(0,.38,.35),(0,.66,.30),.12,11,r2=.08)
+    rod('Tail_2',(0,.66,.30),(0,.93,.32),.08,11,r2=.045)
+    rod('Tail_3',(0,.93,.32),(0,1.16,.40),.045,11,r2=.015)
+    box('Tail_blade',(0,1.19,.42),(.02,.12,.09),3,rot=(.5,0,0),bevel=0)
+    for y in (-.28,-.08,.12,.32,.52): rod('Spike',(0,y,.52),(0,y+.07,.65),.04,3,r2=0,n=4)
+
+def dragon_wing():
+    # Right wing, shoulder at the origin, spread along +X; membrane drawn on both sides.
+    elbow=(.45,-.05,.12)
+    tips=[(.86,.05,.18),(.76,.36,.08),(.55,.52,.02),(.28,.46,0)]
+    rod('Arm_bone',(0,0,0),elbow,.035,11)
+    ico('Wing_claw',(.45,-.07,.13),(.03,.03,.03),2)
+    for t in tips: rod('Finger',elbow,t,.014,11,r2=.006)
+    outline=[(0,0,0),elbow]+tips+[(.04,.24,0)]
+    faces=[(0,i,i+1) for i in range(1,len(outline)-1)]
+    faces+= [tuple(reversed(f)) for f in faces]
+    mesh=bpy.data.meshes.new('Membrane'); mesh.from_pydata(outline,[],faces); mesh.update()
+    o=bpy.data.objects.new('Membrane',mesh); bpy.context.collection.objects.link(o)
+    finish(o,'Membrane',4)
+
 BUILDERS=[('Archer',archer,.067),('FrostSpirit',frost,.073),('FireTotem',fire,.075),('StoneGolem',golem,.078),
           ('Goblin',goblin,.052),('Orc',orc,.067),('Wraith',wraith,.069),('Troll',troll,.095),('Crystal',crystal,.095),('Portal',portal,.10),
-          ('Spearman',spearman,.072),('Crossbowman',crossbowman,.068),('Catapult',catapult,.066),('Mage',mage,.08)]
+          ('Spearman',spearman,.072),('Crossbowman',crossbowman,.068),('Catapult',catapult,.066),('Mage',mage,.08),
+          ('Dragon',dragon,.05),('DragonWing',dragon_wing,.12,'span')]
 models=[]; report=[]
-for name,builder,height in BUILDERS:
+for entry in BUILDERS:
+    name,builder,height=entry[:3]; mode=entry[3] if len(entry)>3 else 'height'
     parts=[]; builder()
     bpy.ops.object.select_all(action='DESELECT')
     for p in parts: p.select_set(True)
@@ -324,9 +362,14 @@ for name,builder,height in BUILDERS:
     bpy.ops.object.join(); obj=bpy.context.object; obj.name=name
     bpy.context.scene.cursor.location=(0,0,0)
     bpy.ops.object.origin_set(type='ORIGIN_CURSOR')
-    low=min((obj.matrix_world @ Vector(v)).z for v in obj.bound_box)
-    high=max((obj.matrix_world @ Vector(v)).z for v in obj.bound_box)
-    for v in obj.data.vertices: v.co.z-=low
+    if mode=='span':
+        # Wing: keep the shoulder pivot, size by the spread along X.
+        low=min((obj.matrix_world @ Vector(v)).x for v in obj.bound_box)
+        high=max((obj.matrix_world @ Vector(v)).x for v in obj.bound_box)
+    else:
+        low=min((obj.matrix_world @ Vector(v)).z for v in obj.bound_box)
+        high=max((obj.matrix_world @ Vector(v)).z for v in obj.bound_box)
+        for v in obj.data.vertices: v.co.z-=low
     factor=height/(high-low); obj.scale=(factor,)*3
     bpy.ops.object.transform_apply(location=False,rotation=True,scale=True)
     bm=bmesh.new(); bm.from_mesh(obj.data)

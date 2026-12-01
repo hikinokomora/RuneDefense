@@ -74,6 +74,7 @@ namespace RuneDefense.Editor
             EnsureGlowMaterial();
 
             CreateCrystal();
+            CreateDragon();
             var portal = MiniatureAssets.Create("Portal");
             PrefabUtility.SaveAsPrefabAsset(portal, BoardPrefabFolder + "/Portal.prefab");
             UnityEngine.Object.DestroyImmediate(portal);
@@ -85,6 +86,10 @@ namespace RuneDefense.Editor
             var orcDef = CreateEnemyDefinition("Orc", "Орк", orc, 200f, 0.42f, 10, 12, false, SlapResponse.FinishWounded, 7f);
             var wraithDef = CreateEnemyDefinition("Wraith", "Призрак", wraith, 70f, 0.95f, 8, 7, true, SlapResponse.FinishWounded, 0f);
             var trollDef = CreateEnemyDefinition("Troll", "Тролль", troll, 1000f, 0.33f, 30, 60, false, SlapResponse.Chip, 10f);
+            goblinDef.chunkColor = new Color(0.45f, 0.62f, 0.25f);
+            orcDef.chunkColor = new Color(0.4f, 0.47f, 0.33f);
+            wraithDef.chunkColor = new Color(0.72f, 0.7f, 0.9f);
+            trollDef.chunkColor = new Color(0.5f, 0.52f, 0.5f);
 
             // Units: cost, damage per hit/tick, range in cells, interval, kind, splash radius in cells, slow factor.
             // Ranges span 1.2 (spear: adjacent road only, diagonal is 1.41) to 3.2 cells (catapult), see ADR-022.
@@ -125,6 +130,28 @@ namespace RuneDefense.Editor
             });
 
             var slap = CreateSlapSettings();
+
+            // Player spells (ADR-023): cast from the stand by the right-hand keys or keys 7-9 on PC.
+            CreateSpell("Meteor", SpellKind.Meteor, "Метеор", 60, 18f, new Color(1f, 0.45f, 0.12f), s =>
+            {
+                s.radiusCells = 1f;
+                s.damage = 110f;
+                s.delaySeconds = 0.7f;
+            });
+            CreateSpell("IceWall", SpellKind.IceWall, "Лёд", 40, 22f, new Color(0.55f, 0.9f, 1f), s =>
+            {
+                s.radiusCells = 0.9f;
+                s.durationSeconds = 4f;
+                s.slowFactor = 0.85f;
+            });
+            CreateSpell("ChainLightning", SpellKind.ChainLightning, "Молния", 45, 12f, new Color(0.75f, 0.8f, 1f), s =>
+            {
+                s.radiusCells = 1.2f;
+                s.damage = 70f;
+                s.chainCount = 4;
+                s.chainRangeCells = 1.6f;
+                s.chainFalloff = 0.8f;
+            });
 
             var g = goblinDef;
             var o = orcDef;
@@ -209,21 +236,27 @@ namespace RuneDefense.Editor
                 ground = new Color(0.13f, 0.12f, 0.12f), groundAlt = new Color(0.17f, 0.15f, 0.14f),
                 road = new Color(0.55f, 0.36f, 0.25f), roadAlt = new Color(0.47f, 0.3f, 0.21f),
                 earth = new Color(0.15f, 0.11f, 0.09f), wall = new Color(0.34f, 0.31f, 0.3f),
-                wallTop = new Color(0.25f, 0.22f, 0.21f), flame = new Color(1f, 0.35f, 0.08f)
+                wallTop = new Color(0.25f, 0.22f, 0.21f), flame = new Color(1f, 0.35f, 0.08f),
+                biome = BoardBiome.Ash, decor = new Color(0.24f, 0.21f, 0.2f), decorAlt = new Color(0.16f, 0.12f, 0.1f),
+                accent = new Color(1f, 0.4f, 0.08f), weather = new Color(0.36f, 0.34f, 0.33f)
             });
             SetTheme(AssetDatabase.LoadAssetAtPath<LevelConfig>($"{DataFolder}/Levels/Level3.asset"), new BoardTheme
             {
                 ground = new Color(0.78f, 0.84f, 0.88f), groundAlt = new Color(0.69f, 0.77f, 0.83f),
                 road = new Color(0.42f, 0.5f, 0.58f), roadAlt = new Color(0.36f, 0.44f, 0.52f),
                 earth = new Color(0.3f, 0.34f, 0.4f), wall = new Color(0.58f, 0.66f, 0.74f),
-                wallTop = new Color(0.47f, 0.55f, 0.64f), flame = new Color(0.45f, 0.85f, 1f)
+                wallTop = new Color(0.47f, 0.55f, 0.64f), flame = new Color(0.45f, 0.85f, 1f),
+                biome = BoardBiome.Ice, decor = new Color(0.66f, 0.82f, 0.95f), decorAlt = new Color(0.92f, 0.95f, 1f),
+                accent = new Color(0.6f, 0.92f, 1f), weather = new Color(0.95f, 0.97f, 1f)
             });
             SetTheme(endlessLevel, new BoardTheme
             {
                 ground = new Color(0.22f, 0.27f, 0.2f), groundAlt = new Color(0.26f, 0.3f, 0.22f),
                 road = new Color(0.38f, 0.35f, 0.42f), roadAlt = new Color(0.32f, 0.29f, 0.36f),
                 earth = new Color(0.17f, 0.14f, 0.16f), wall = new Color(0.4f, 0.38f, 0.43f),
-                wallTop = new Color(0.31f, 0.29f, 0.34f), flame = new Color(0.75f, 0.45f, 1f)
+                wallTop = new Color(0.31f, 0.29f, 0.34f), flame = new Color(0.75f, 0.45f, 1f),
+                biome = BoardBiome.Dusk, decor = new Color(0.38f, 0.36f, 0.42f), decorAlt = new Color(0.25f, 0.22f, 0.27f),
+                accent = new Color(0.75f, 0.45f, 1f), weather = new Color(0.8f, 0.7f, 1f)
             });
 
             DeleteLegacyWaves();
@@ -446,6 +479,10 @@ namespace RuneDefense.Editor
             go.AddComponent<Enemy>();
             go.AddComponent<HitFlash>();
             go.AddComponent<EnemyHealthBar>();
+            go.AddComponent<MiniatureMotion>().Configure(name == "Goblin" ? MiniatureMotion.Gait.Hop
+                : name == "Orc" ? MiniatureMotion.Gait.Waddle
+                : name == "Wraith" ? MiniatureMotion.Gait.Float
+                : MiniatureMotion.Gait.Stomp);
 
             var path = $"{EnemyPrefabFolder}/{name}.prefab";
             var prefab = PrefabUtility.SaveAsPrefabAsset(go, path);
@@ -459,11 +496,47 @@ namespace RuneDefense.Editor
             go.name = name;
             go.AddComponent<Unit>();
             go.AddComponent<UnitBadge>();
+            go.AddComponent<MiniatureMotion>();
 
             var path = $"{UnitPrefabFolder}/{name}.prefab";
             var prefab = PrefabUtility.SaveAsPrefabAsset(go, path);
             UnityEngine.Object.DestroyImmediate(go);
             return prefab;
+        }
+
+        /// <summary>Dragon prefab: body plus two wing instances (left mirrored) that DragonEvent flaps; raid settings.</summary>
+        private static void CreateDragon()
+        {
+            var root = new GameObject("Dragon");
+            var body = MiniatureAssets.Create("Body", "Dragon", null);
+            body.transform.SetParent(root.transform, false);
+            var right = MiniatureAssets.Create("WingR", "DragonWing", null);
+            right.transform.SetParent(root.transform, false);
+            var left = MiniatureAssets.Create("WingL", "DragonWing", null);
+            left.transform.SetParent(root.transform, false);
+            left.transform.localScale = new Vector3(-1f, 1f, 1f);
+            root.AddComponent<HitFlash>();
+            root.AddComponent<EnemyHealthBar>();
+            PrefabUtility.SaveAsPrefabAsset(root, $"{BoardPrefabFolder}/Dragon.prefab");
+            UnityEngine.Object.DestroyImmediate(root);
+
+            var path = $"{DataFolder}/DragonSettings.asset";
+            var settings = AssetDatabase.LoadAssetAtPath<DragonSettings>(path);
+            if (settings == null)
+            {
+                settings = ScriptableObject.CreateInstance<DragonSettings>();
+                AssetDatabase.CreateAsset(settings, path);
+            }
+
+            // Defaults of the class are the tuned values (ADR-023); written explicitly so a stale asset updates.
+            settings.campaignWaves = new[] { 4, 7 };
+            settings.endlessEvery = 6;
+            settings.maxHealth = 320f;
+            settings.manaReward = 45;
+            settings.slapDamage = 45f;
+            settings.burnHasteBonus = 0.6f;
+            settings.burnSeconds = 7f;
+            EditorUtility.SetDirty(settings);
         }
 
         private static void CreateCrystal()
@@ -531,6 +604,28 @@ namespace RuneDefense.Editor
 
             EditorUtility.SetDirty(asset);
             return asset;
+        }
+
+        private static void CreateSpell(string assetName, SpellKind kind, string displayNameRu, int cost, float cooldown, Color color,
+            Action<SpellDefinition> setup)
+        {
+            var folder = DataFolder + "/Spells";
+            if (!AssetDatabase.IsValidFolder(folder)) AssetDatabase.CreateFolder(DataFolder, "Spells");
+            var path = $"{folder}/{assetName}.asset";
+            var asset = AssetDatabase.LoadAssetAtPath<SpellDefinition>(path);
+            if (asset == null)
+            {
+                asset = ScriptableObject.CreateInstance<SpellDefinition>();
+                AssetDatabase.CreateAsset(asset, path);
+            }
+
+            asset.kind = kind;
+            asset.displayNameRu = displayNameRu;
+            asset.manaCost = cost;
+            asset.cooldownSeconds = cooldown;
+            asset.color = color;
+            setup(asset);
+            EditorUtility.SetDirty(asset);
         }
 
         private static void CreateFusionBook((UnitDefinition first, UnitDefinition second, UnitDefinition result)[] recipes)

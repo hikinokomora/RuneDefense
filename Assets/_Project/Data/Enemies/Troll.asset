@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: Troll
   m_EditorClassIdentifier: Assembly-CSharp::RuneDefense.Gameplay.Data.EnemyDefinition
   displayNameRu: "\u0422\u0440\u043E\u043B\u043B\u044C"
+  chunkColor: {r: 0.5, g: 0.52, b: 0.5, a: 1}
   prefab: {fileID: 7730069485491522216, guid: 27c4f6f9124661540951bfea561a1b35, type: 3}
   maxHealth: 1000
   speedCellsPerSecond: 0.33

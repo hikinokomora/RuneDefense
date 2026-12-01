@@ -254,6 +254,92 @@ namespace RuneDefense.Runtime
                     runtime.Context.Economy.Mana <= manaBefore - runtime.Slap.manaCost + 4 + 2);
             }
             else Check("an enemy appeared for the slap test", false);
+
+            // Spells: ice by key 8, lightning by key 9, meteor dragged from the stand orb.
+            var caster = FindAnyObjectByType<SpellCaster>();
+            if (caster != null && caster.Spells.Length == 3)
+            {
+                runtime.Context.Economy.Add(300);
+                var casts = caster.CastCount;
+                var foe = WaitEnemy(runtime);
+                for (var f = 0; f < 600 && (foe = WaitEnemy(runtime)) == null; f++) yield return null;
+                if (foe != null)
+                {
+                    var manaIce = runtime.Context.Economy.Mana;
+                    yield return Key(UnityEngine.InputSystem.Key.Digit8);
+                    Check("key 8 puts the ice spell in hand", placer.IsHoldingSpell);
+                    yield return MoveMouse(foe.transform.position, 2);
+                    yield return Click();
+                    Check($"ice spell cast for {caster.Spells[1].manaCost} mana", caster.CastCount == casts + 1 &&
+                        runtime.Context.Economy.Mana <= manaIce - caster.Spells[1].manaCost + 6 && caster.CooldownLeft(caster.Spells[1]) > 0f);
+                    yield return new WaitForSecondsRealtime(0.25f);
+                    EyeCapture.Capture(runtime.BoardTransform, ScenarioRunner.OutputFolder + "/eye_spell_ice.png");
+
+                    foe = WaitEnemy(runtime);
+                    if (foe != null)
+                    {
+                        var hp = foe.Hp;
+                        yield return Key(UnityEngine.InputSystem.Key.Digit9);
+                        yield return MoveMouse(foe.transform.position, 1);
+                        yield return Click();
+                        Check($"lightning hits the enemy (hp {hp:0} -> {(foe.IsAlive ? foe.Hp : 0f):0})", caster.CastCount == casts + 2 &&
+                            (!foe.IsAlive || foe.Hp < hp));
+                        EyeCapture.Capture(runtime.BoardTransform, ScenarioRunner.OutputFolder + "/eye_spell_lightning.png");
+                    }
+
+                    for (var f = 0; f < 1200 && (foe = WaitEnemy(runtime)) == null; f++) yield return null;
+                    var orb = placer.SpellOrbs[0];
+                    Check("an enemy for the meteor test", foe != null);
+                    if (foe != null && orb != null)
+                    {
+                        var aim = foe.transform.position;
+                        yield return Drag(orb.GrabPoint, aim);
+                        Check("meteor dragged from the stand is cast", caster.CastCount == casts + 3);
+                        yield return new WaitForSecondsRealtime(0.45f);
+                        EyeCapture.Capture(runtime.BoardTransform, ScenarioRunner.OutputFolder + "/eye_spell_meteor.png");
+                        yield return new WaitForSecondsRealtime(0.4f);
+                        EyeCapture.Capture(runtime.BoardTransform, ScenarioRunner.OutputFolder + "/eye_spell_meteor_hit.png");
+                    }
+
+                    yield return Key(UnityEngine.InputSystem.Key.Digit9);
+                    Check("spell on cooldown is refused", !placer.IsHoldingSpell);
+                }
+                else Check("an enemy for the spell tests", false);
+            }
+            else Check("spell caster with three spells", false);
+
+            // Dragon raid: arrives, can be slapped, dives and sets the road on fire, pays mana when shot down.
+            var dragon = runtime.Dragon;
+            if (dragon != null)
+            {
+                dragon.LaunchNow();
+                yield return new WaitForSecondsRealtime(3.2f);
+                var height = runtime.BoardTransform.InverseTransformPoint(dragon.Position).y;
+                Check($"dragon flies over the board (height {height:0.00})", dragon.IsFlying && height > 0.12f);
+                EyeCapture.Capture(runtime.BoardTransform, ScenarioRunner.OutputFolder + "/eye_dragon.png");
+                var hpBefore = dragon.Hp;
+                var bodyCentre = dragon.Position + runtime.BoardTransform.up * 0.012f;
+                yield return MoveMouse(bodyCentre, 1);
+                _rightButton = true;
+                yield return Press(false);
+                _rightButton = false;
+                yield return Press(false);
+                Check($"right click slaps the dragon ({hpBefore:0} -> {dragon.Hp:0})", dragon.Hp < hpBefore);
+                for (var t = 0f; t < 12f && dragon.State != DragonEvent.Phase.Diving; t += Time.unscaledDeltaTime) yield return null;
+                Check("dragon dives", dragon.State == DragonEvent.Phase.Diving);
+                yield return new WaitForSecondsRealtime(1.3f);
+                EyeCapture.Capture(runtime.BoardTransform, ScenarioRunner.OutputFolder + "/eye_dragon_dive.png");
+                for (var t = 0f; t < 3f && dragon.BurningCells == 0; t += Time.unscaledDeltaTime) yield return null;
+                Check($"dragon fire burns the road ({dragon.BurningCells} cells)", dragon.BurningCells > 0);
+                var manaBefore = runtime.Context.Economy.Mana;
+                dragon.TryHit(dragon.Position, 1f, 9999f);
+                yield return new WaitForSecondsRealtime(0.35f);
+                EyeCapture.Capture(runtime.BoardTransform, ScenarioRunner.OutputFolder + "/eye_dragon_down.png");
+                yield return new WaitForSecondsRealtime(0.8f);
+                Check($"shot-down dragon pays mana and disappears ({manaBefore} -> {runtime.Context.Economy.Mana})",
+                    !dragon.IsActive && dragon.Kills == 1 && runtime.Context.Economy.Mana >= manaBefore + 40);
+            }
+            else Check("dragon event exists", false);
             yield return ClickButton("Pause");
             Check("ПАУЗА pauses", runtime.IsPaused);
             yield return null;
@@ -300,6 +386,14 @@ namespace RuneDefense.Runtime
             yield return Press(true);
             yield return MoveMouse(to, 4);
             yield return Press(false);
+        }
+
+        private static Gameplay.Combat.Enemy WaitEnemy(GameRuntime runtime)
+        {
+            var active = runtime.Context.Registry.Active;
+            for (var i = 0; i < active.Count; i++)
+                if (active[i] != null && active[i].IsAlive) return active[i];
+            return null;
         }
 
         private static MonoBehaviour GetOccupant(GameRuntime runtime, Vector2Int cell)

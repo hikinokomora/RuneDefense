@@ -24,6 +24,9 @@ namespace RuneDefense.MR
         [SerializeField] private ShelfItem[] shelfItems = new ShelfItem[4];
         [SerializeField] private float shelfGrabRadiusMeters = .065f;
         [SerializeField] private float unitGrabRadiusMeters = .045f;
+        [SerializeField] private SpellCaster caster;
+        [SerializeField] private SpellOrb[] spellOrbs = new SpellOrb[3];
+        [SerializeField] private float orbGrabRadiusMeters = .04f;
 
         /// <summary>Board-local point on the playing surface; fingertips and pointers are projected onto it.</summary>
         public static readonly Vector3 SurfaceLocalPoint = new Vector3(0f, .004f, 0f);
@@ -36,6 +39,11 @@ namespace RuneDefense.MR
         public UnitDefinition Held { get; private set; }
         public Unit CarriedUnit { get; private set; }
         public bool IsHolding => Held != null;
+        /// <summary>Spell taken from the stand (or by key), cast on release over the board.</summary>
+        public SpellDefinition HeldSpell { get; private set; }
+        public bool IsHoldingSpell => HeldSpell != null;
+        public SpellOrb[] SpellOrbs => spellOrbs;
+        public event Action<SpellDefinition> SpellTaken;
         public int Owner => _owner;
         public ShelfItem[] ShelfItems => shelfItems;
         /// <summary>The figurine currently hanging from the hand or pointer (ghost or lifted unit).</summary>
@@ -75,6 +83,8 @@ namespace RuneDefense.MR
         private Renderer _rangeRingRenderer;
         private Renderer _rangeFill;
         private MaterialPropertyBlock _block;
+        private Transform _spellGhost;
+        private Renderer _spellGhostRenderer;
 
         private void PrepareGhosts()
         {
@@ -126,7 +136,7 @@ namespace RuneDefense.MR
             UpdateSettle();
             if (!runtime.CanInteract)
             {
-                if (IsHolding) CancelHold();
+                if (IsHolding || IsHoldingSpell) CancelHold();
                 return;
             }
 
@@ -144,8 +154,16 @@ namespace RuneDefense.MR
                 var down = pinch && !_wasPinching[i];
                 var up = !pinch && _wasPinching[i];
                 _wasPinching[i] = pinch;
-                if (!IsHolding && down) TryGrab(tip.position, i);
-                if (!IsHolding || _owner != i) continue;
+                if (!IsHolding && !IsHoldingSpell && down) TryGrab(tip.position, i);
+                if ((!IsHolding && !IsHoldingSpell) || _owner != i) continue;
+                if (IsHoldingSpell)
+                {
+                    UpdateSpell(tip.position);
+                    if (_requirePinch) { if (down) _requirePinch = false; }
+                    else if (up) ReleaseSpell(tip.position);
+                    continue;
+                }
+
                 UpdateCarry(tip.position);
                 if (_requirePinch) { if (down) _requirePinch = false; }
                 else if (up) Release(tip.position);
@@ -154,6 +172,13 @@ namespace RuneDefense.MR
 
         private void TryGrab(Vector3 tip, int owner)
         {
+            var orb = NearestOrb(tip);
+            if (orb != null)
+            {
+                BeginSpell(orb.Spell, owner);
+                return;
+            }
+
             ShelfItem best = null;
             var closest = shelfGrabRadiusMeters * boardRoot.lossyScale.x;
             for (var i = 0; i < shelfItems.Length; i++)
@@ -181,7 +206,7 @@ namespace RuneDefense.MR
         /// <summary>Starts carrying a new figurine of the type (shelf, rune, controller).</summary>
         public void BeginHold(UnitDefinition definition, int owner = -1)
         {
-            if (definition == null || IsHolding || runtime == null || !runtime.CanInteract) return;
+            if (definition == null || IsHolding || IsHoldingSpell || runtime == null || !runtime.CanInteract) return;
             if (!runtime.CanAfford(definition))
             {
                 runtime.Notify("Не хватает маны: " + definition.displayNameRu + " — " + definition.manaCost);
@@ -295,7 +320,10 @@ namespace RuneDefense.MR
             _lastRotation = rotation;
         }
 
-        private void ShowRange(Vector3 center, float radius, bool valid)
+        private void ShowRange(Vector3 center, float radius, bool valid) =>
+            ShowRange(center, radius, valid, valid ? GameRuntime.RangeColor : InvalidRange);
+
+        private void ShowRange(Vector3 center, float radius, bool valid, Color tint)
         {
             if (_rangeRing == null) return;
             if (!_rangeRing.gameObject.activeSelf) _rangeRing.gameObject.SetActive(true);
@@ -303,7 +331,7 @@ namespace RuneDefense.MR
             var diameter = radius * 2f / parentScale;
             _rangeRing.SetPositionAndRotation(center + boardRoot.up * (.003f * boardRoot.lossyScale.x), boardRoot.rotation);
             _rangeRing.localScale = new Vector3(diameter, 1f, diameter);
-            var color = valid ? GameRuntime.RangeColor : InvalidRange;
+            var color = valid ? tint : InvalidRange;
             var pulse = .85f + .15f * Mathf.Sin(Time.time * 6f);
             _block.Clear();
             _block.SetColor(BaseColorId, color * pulse);
@@ -382,6 +410,13 @@ namespace RuneDefense.MR
 
         public void CancelHold()
         {
+            if (IsHoldingSpell)
+            {
+                ClearSpell();
+                HoldCancelled?.Invoke();
+                return;
+            }
+
             var unit = CarriedUnit;
             var wasHolding = IsHolding;
             ClearCarryState();
@@ -404,7 +439,14 @@ namespace RuneDefense.MR
         /// <summary>Picks the shelf figurine or placed unit closest to a pointer ray (mouse, controller).</summary>
         public bool PointerGrab(Ray ray, int owner = -1)
         {
-            if (IsHolding || runtime == null || !runtime.CanInteract) return false;
+            if (IsHolding || IsHoldingSpell || runtime == null || !runtime.CanInteract) return false;
+            var orb = OrbByRay(ray);
+            if (orb != null)
+            {
+                BeginSpell(orb.Spell, owner);
+                return IsHoldingSpell;
+            }
+
             // The ray from the player's eye to the board passes over the shelf: the candidate nearest to the
             // ray wins, whether it is a figurine or a placed unit.
             var unit = runtime.FindUnitByRay(ray, unitGrabRadiusMeters * boardRoot.lossyScale.x);
@@ -439,8 +481,139 @@ namespace RuneDefense.MR
             return IsHolding;
         }
 
-        public void PointerMove(Vector3 world) { if (IsHolding) UpdateCarry(world); }
-        public void PointerUp(Vector3 world) { if (IsHolding) Release(world); }
+        public void PointerMove(Vector3 world)
+        {
+            if (IsHoldingSpell) UpdateSpell(world);
+            else if (IsHolding) UpdateCarry(world);
+        }
+
+        public void PointerUp(Vector3 world)
+        {
+            if (IsHoldingSpell) ReleaseSpell(world);
+            else if (IsHolding) Release(world);
+        }
+
+        /// <summary>Key or controller shortcut: puts spell N from the stand into the hand.</summary>
+        public bool SummonSpell(int index, int owner = -1)
+        {
+            if (IsHolding || IsHoldingSpell || spellOrbs == null || index < 0 || index >= spellOrbs.Length || spellOrbs[index] == null) return false;
+            BeginSpell(spellOrbs[index].Spell, owner);
+            _requirePinch = IsHoldingSpell && owner >= 0;
+            return IsHoldingSpell;
+        }
+
+        private void BeginSpell(SpellDefinition spell, int owner)
+        {
+            if (spell == null || caster == null) return;
+            if (!caster.CanCast(spell, out var reason))
+            {
+                if (reason != null) runtime.Notify(reason);
+                return;
+            }
+
+            PrepareGhosts();
+            HeldSpell = spell;
+            _owner = owner;
+            _requirePinch = false;
+            if (_spellGhost == null) BuildSpellGhost();
+            SpellTaken?.Invoke(spell);
+        }
+
+        private void BuildSpellGhost()
+        {
+            var go = new GameObject("HeldSpell");
+            go.transform.SetParent(transform, false);
+            go.AddComponent<MeshFilter>().sharedMesh = UiMesh.Gem();
+            _spellGhostRenderer = go.AddComponent<MeshRenderer>();
+            _spellGhostRenderer.sharedMaterial = WorldUi.Shared("SpellGem", Color.white, 2f, 0.7f);
+            _spellGhostRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            _spellGhost = go.transform;
+            go.SetActive(false);
+        }
+
+        private void UpdateSpell(Vector3 tip)
+        {
+            var inside = Resolve(tip, out var world, out _);
+            var scale = boardRoot.lossyScale.x;
+            if (_spellGhost != null)
+            {
+                if (!_spellGhost.gameObject.activeSelf) _spellGhost.gameObject.SetActive(true);
+                // The gem rides on the fingertip (pointer: hovers over the aimed point).
+                var local = boardRoot.InverseTransformPoint(tip);
+                var at = local.y < .03f ? tip + boardRoot.up * (.04f * scale) : tip;
+                _spellGhost.SetPositionAndRotation(at, Quaternion.Euler(0f, Time.time * 120f, 0f));
+                var size = .018f * scale / Mathf.Max(1e-4f, transform.lossyScale.x);
+                _spellGhost.localScale = new Vector3(size, size * 1.4f, size);
+                _block.Clear();
+                _block.SetColor(BaseColorId, HeldSpell.color);
+                _block.SetColor(EmissionId, HeldSpell.color * 2.2f);
+                _spellGhostRenderer.SetPropertyBlock(_block);
+            }
+
+            if (!inside)
+            {
+                HideRange();
+                return;
+            }
+
+            ShowRange(world, HeldSpell.radiusCells * runtime.Grid.CellSize, true, HeldSpell.color);
+        }
+
+        private void ReleaseSpell(Vector3 tip)
+        {
+            var spell = HeldSpell;
+            var inside = Resolve(tip, out var world, out _);
+            ClearSpell();
+            if (inside) caster.TryCast(spell, world);
+        }
+
+        private void ClearSpell()
+        {
+            HeldSpell = null;
+            _owner = -1;
+            _requirePinch = false;
+            if (_spellGhost != null) _spellGhost.gameObject.SetActive(false);
+            HideRange();
+        }
+
+        private SpellOrb NearestOrb(Vector3 tip)
+        {
+            if (spellOrbs == null) return null;
+            SpellOrb best = null;
+            var closest = orbGrabRadiusMeters * boardRoot.lossyScale.x;
+            for (var i = 0; i < spellOrbs.Length; i++)
+            {
+                var orb = spellOrbs[i];
+                if (orb == null) continue;
+                var d = Vector3.Distance(tip, orb.GrabPoint);
+                if (d >= closest) continue;
+                closest = d;
+                best = orb;
+            }
+
+            return best;
+        }
+
+        private SpellOrb OrbByRay(Ray ray)
+        {
+            if (spellOrbs == null) return null;
+            SpellOrb best = null;
+            var closest = orbGrabRadiusMeters * boardRoot.lossyScale.x * .8f;
+            for (var i = 0; i < spellOrbs.Length; i++)
+            {
+                var orb = spellOrbs[i];
+                if (orb == null) continue;
+                var center = orb.GrabPoint;
+                var along = Vector3.Dot(center - ray.origin, ray.direction);
+                if (along <= 0f) continue;
+                var d = Vector3.Distance(center, ray.GetPoint(along));
+                if (d >= closest) continue;
+                closest = d;
+                best = orb;
+            }
+
+            return best;
+        }
 
         /// <summary>A recognized rune puts a figurine of its type into the drawing hand.</summary>
         public bool SummonByRune(string runeName, int owner = -1)

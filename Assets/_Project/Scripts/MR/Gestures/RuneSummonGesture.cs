@@ -70,7 +70,7 @@ namespace RuneDefense.MR.Gestures
             _wasPinching = pinching;
 
             // Exclusive modes: no stroke while placing the board, in menus, carrying, or untracked.
-            if (!runtime.CanInteract || !hand.IsTracked || (placer != null && placer.IsHolding))
+            if (!runtime.CanInteract || !hand.IsTracked || (placer != null && (placer.IsHolding || placer.IsHoldingSpell)))
             {
                 if (IsDrawing) CancelStroke();
                 return;

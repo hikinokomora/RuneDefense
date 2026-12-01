@@ -31,7 +31,12 @@ namespace RuneDefense.Runtime
             Catapult,
             MeteorCast,
             MeteorImpact,
-            Fusion
+            Fusion,
+            Firework,
+            Lightning,
+            IceWall,
+            DragonRoar,
+            DragonFire
         }
 
         private const int SampleRate = 22050;
@@ -47,7 +52,8 @@ namespace RuneDefense.Runtime
         // Minimum seconds between two plays of the same effect.
         private static readonly float[] MinInterval =
             { 0.06f, 0.05f, 0.05f, 0.15f, 0.1f, 0.5f, 1f, 1f, 0.05f, 0.25f, 0.05f, 0.3f, 0.25f, 0.12f, 0.12f,
-              0.1f, 0.08f, 0.2f, 0.2f, 0.15f, 0.3f };
+              0.1f, 0.08f, 0.2f, 0.2f, 0.15f, 0.3f,
+              0.12f, 0.2f, 0.3f, 1f, 0.4f };
 
         private readonly float[] _lastPlayed = new float[MinInterval.Length];
         private AudioSource _source;
@@ -126,6 +132,14 @@ namespace RuneDefense.Runtime
             clips[(int)Sfx.MeteorCast] = Clip("meteor_cast", Mix(Arpeggio(new[] { 440f, 659f, 880f }, 0.06f, 0.25f, true), Crackle(random, 0.3f, 0.2f)));
             clips[(int)Sfx.MeteorImpact] = Clip("meteor_impact", Mix(Sweep(0.5f, 120f, 30f, 0.8f, 0.3f), Crackle(random, 0.45f, 0.5f)));
             clips[(int)Sfx.Fusion] = Clip("fusion", Mix(Arpeggio(new[] { 293.7f, 440f, 587.3f, 880f, 1174.7f }, 0.07f, 0.35f, true), Shimmer(random, 0.5f, 0.12f)));
+            clips[(int)Sfx.Firework] = Clip("firework", Mix(Noise(random, 0.05f, 0.6f, 6f), Crackle(random, 0.5f, 0.35f)));
+            // Lightning: a sharp white crack then a rolling low tail.
+            clips[(int)Sfx.Lightning] = Clip("lightning", Mix(Noise(random, 0.04f, 0.9f, 2f), Sweep(0.6f, 110f, 40f, 0.5f, 0.6f)));
+            clips[(int)Sfx.IceWall] = Clip("ice_wall", Mix(Shimmer(random, 0.6f, 0.25f), Noise(random, 0.15f, 0.4f, 3f)));
+            // Dragon roar: detuned saw-like sweep falling in pitch with noise breath.
+            clips[(int)Sfx.DragonRoar] = Clip("dragon_roar", Mix(Mix(Sweep(1.1f, 180f, 70f, 0.6f, 0.8f), Sweep(1.1f, 187f, 73f, 0.4f, 0.8f)),
+                Noise(random, 1.0f, 0.3f, 1f)));
+            clips[(int)Sfx.DragonFire] = Clip("dragon_fire", Mix(Crackle(random, 0.9f, 0.6f), Noise(random, 0.9f, 0.35f, 0.8f)));
             return clips;
         }
 

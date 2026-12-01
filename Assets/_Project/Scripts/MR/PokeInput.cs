@@ -20,7 +20,7 @@ namespace RuneDefense.MR
             if (placer == null) return;
             for (var hand = 0; hand < 2; hand++)
             {
-                if (placer.IsHolding && placer.Owner == hand) continue;
+                if ((placer.IsHolding || placer.IsHoldingSpell) && placer.Owner == hand) continue;
                 var tip = placer.TipOf(hand);
                 if (tip == null) continue;
                 var position = tip.position;
@@ -29,6 +29,7 @@ namespace RuneDefense.MR
 
                 if (runtime == null || !runtime.CanInteract) continue;
                 if (hand < hands.Length && hands[hand] != null && hands[hand].GetFingerIsPinching(OVRHand.HandFinger.Index)) continue;
+                if (runtime.Dragon != null && runtime.Dragon.TrySlap(position)) continue;
                 var enemy = runtime.FindEnemyNear(position);
                 if (enemy != null) runtime.TrySlap(enemy);
             }

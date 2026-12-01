@@ -11,6 +11,7 @@ GameObject:
   - component: {fileID: 8302477977261424771}
   - component: {fileID: 8994057933427636808}
   - component: {fileID: 191616424752915729}
+  - component: {fileID: 8047015567113341354}
   m_Layer: 0
   m_Name: FrostArcher
   m_TagString: Untagged
@@ -58,6 +59,19 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7cc540837d5b8f54985cc211d62daab4, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::RuneDefense.Runtime.UnitBadge
+--- !u!114 &8047015567113341354
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2576097521505429340}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6a660b1390ce2484c8e3b9438fa31015, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::RuneDefense.Runtime.MiniatureMotion
+  gait: 0
 --- !u!1 &8367824791240582694
 GameObject:
   m_ObjectHideFlags: 0

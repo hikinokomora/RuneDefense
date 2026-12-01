@@ -61,4 +61,9 @@ MonoBehaviour:
     wall: {r: 0.34, g: 0.31, b: 0.3, a: 1}
     wallTop: {r: 0.25, g: 0.22, b: 0.21, a: 1}
     flame: {r: 1, g: 0.35, b: 0.08, a: 1}
+    biome: 1
+    decor: {r: 0.24, g: 0.21, b: 0.2, a: 1}
+    decorAlt: {r: 0.16, g: 0.12, b: 0.1, a: 1}
+    accent: {r: 1, g: 0.4, b: 0.08, a: 1}
+    weather: {r: 0.36, g: 0.34, b: 0.33, a: 1}
   endless: {fileID: 0}

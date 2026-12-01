@@ -24,6 +24,8 @@ namespace RuneDefense.Gameplay.Combat
         private float routeDistance;
         private float slowPercent;
         private float slowTimeLeft;
+        private float hastePercent;
+        private float hasteTimeLeft;
         private bool alive;
 
         /// <summary>Current health.</summary>
@@ -65,6 +67,8 @@ namespace RuneDefense.Gameplay.Combat
             routeDistance = 0f;
             slowPercent = 0f;
             slowTimeLeft = 0f;
+            hastePercent = 0f;
+            hasteTimeLeft = 0f;
             alive = true;
 
             gameObject.SetActive(true);
@@ -95,10 +99,20 @@ namespace RuneDefense.Gameplay.Combat
                 }
             }
 
+            if (hasteTimeLeft > 0f)
+            {
+                hasteTimeLeft -= dt;
+                if (hasteTimeLeft <= 0f)
+                {
+                    hasteTimeLeft = 0f;
+                    hastePercent = 0f;
+                }
+            }
+
             float cellSize = registry != null ? registry.CellSize : 0.08f;
             if (cellSize < MinCellSize) cellSize = MinCellSize;
 
-            float metersPerSecond = definition.speedCellsPerSecond * (1f - slowPercent) * cellSize;
+            float metersPerSecond = definition.speedCellsPerSecond * (1f - slowPercent) * (1f + hastePercent) * cellSize;
             routeDistance += metersPerSecond * dt;
 
             transform.position = route.EvaluatePosition(routeDistance);
@@ -142,6 +156,14 @@ namespace RuneDefense.Gameplay.Combat
             if (durationSeconds > slowTimeLeft) slowTimeLeft = durationSeconds;
         }
 
+        /// <summary>Speed-up (dragon fire on the road): the strongest bonus and the longest time are kept.</summary>
+        public void ApplyHaste(float bonus, float durationSeconds)
+        {
+            if (!alive || bonus <= 0f || durationSeconds <= 0f) return;
+            if (bonus > hastePercent) hastePercent = bonus;
+            if (durationSeconds > hasteTimeLeft) hasteTimeLeft = durationSeconds;
+        }
+
         /// <summary>Clears every runtime reference and value; called before the object returns to its pool.</summary>
         public void ResetForPool()
         {
@@ -154,6 +176,8 @@ namespace RuneDefense.Gameplay.Combat
             routeDistance = 0f;
             slowPercent = 0f;
             slowTimeLeft = 0f;
+            hastePercent = 0f;
+            hasteTimeLeft = 0f;
             alive = false;
         }
 

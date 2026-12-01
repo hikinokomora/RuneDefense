@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: Wraith
   m_EditorClassIdentifier: Assembly-CSharp::RuneDefense.Gameplay.Data.EnemyDefinition
   displayNameRu: "\u041F\u0440\u0438\u0437\u0440\u0430\u043A"
+  chunkColor: {r: 0.72, g: 0.7, b: 0.9, a: 1}
   prefab: {fileID: 1975777409551696763, guid: 02ff9ed149af7654d8d8f485e60f9742, type: 3}
   maxHealth: 70
   speedCellsPerSecond: 0.95

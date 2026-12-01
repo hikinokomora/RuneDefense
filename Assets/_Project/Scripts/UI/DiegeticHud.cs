@@ -46,6 +46,8 @@ namespace RuneDefense.UI
         private int _shownState = -1;
         private float _noticeUntil;
 
+        /// <summary>Mana number on the status tablet (target of flying mana drops); null before Build.</summary>
+        public Transform ManaAnchor => _mana != null ? _mana.transform : null;
         public DiegeticButton WaveKey => _waveKey;
         public DiegeticButton PauseKey => _pauseKey;
 

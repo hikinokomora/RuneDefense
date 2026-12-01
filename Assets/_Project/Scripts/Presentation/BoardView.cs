@@ -36,6 +36,8 @@ namespace RuneDefense.Presentation
         private readonly List<Renderer> _torchLights = new List<Renderer>(4);
         private readonly List<Renderer> _portalLights = new List<Renderer>(4);
         private static readonly Color PortalGlow = new Color(0.6f, 0.3f, 1f);
+        private float _torchLevel = 1f;
+        private float _torchTarget = 1f;
 
         private BoardGrid _grid;
         private Transform _visualRoot;
@@ -96,6 +98,199 @@ namespace RuneDefense.Presentation
 
             BuildTorches(half, theme.flame);
             BuildPortals(level);
+            BuildBiome(level, theme, random);
+            BuildWeather(level, theme);
+        }
+
+        /// <summary>Torches fade out (defeat) or back in; light pools follow.</summary>
+        public void SetTorchesLit(bool lit) => _torchTarget = lit ? 1f : 0f;
+
+        // Props stand on the real table outside the walls, away from the player's side (+Z) and the side
+        // tablets: along the left and right edges of the far half and around the two far corners.
+        private void BuildBiome(LevelConfig level, BoardTheme theme, System.Random random)
+        {
+            var main = NewBatch("Decor_" + level.name, theme.decor, 0f, 0.15f);
+            var alt = NewBatch("DecorAlt_" + level.name, theme.decorAlt, 0f, 0.15f);
+            var accent = NewBatch("DecorAccent_" + level.name, theme.accent, 1.8f, 0.5f);
+            var table = -ThicknessMeters;
+
+            for (var side = -1; side <= 1; side += 2)
+            {
+                for (var i = 0; i < 4; i++)
+                {
+                    var spot = new Vector3(side * (0.37f + Jitter(random, 0.03f)), table, -0.03f - i * 0.085f + Jitter(random, 0.02f));
+                    Prop(theme.biome, spot, random, main, alt, accent, i % 2 == 0);
+                }
+
+                for (var i = 0; i < 3; i++)
+                {
+                    var spot = new Vector3(side * (0.31f + i * 0.045f + Jitter(random, 0.01f)), table, -0.37f - (i % 2) * 0.05f + Jitter(random, 0.015f));
+                    Prop(theme.biome, spot, random, main, alt, accent, i != 1);
+                }
+            }
+
+            Bake(main, "Decor");
+            Bake(alt, "DecorAlt");
+            Bake(accent, "DecorAccent");
+        }
+
+        private static void Prop(BoardBiome biome, Vector3 at, System.Random random, Batch main, Batch alt, Batch accent, bool big)
+        {
+            var yaw = (float)random.NextDouble() * 360f;
+            var size = big ? 1f : 0.7f;
+            var gem = UiMesh.Gem();
+            switch (biome)
+            {
+                case BoardBiome.Forest:
+                    if (big)
+                    {
+                        // Pine: trunk and three stacked crowns.
+                        Add(alt, UiMesh.Slab(0.008f, 0.008f, 0.016f, 0.002f, 0.001f, false), at, yaw);
+                        Add(main, gem, at + Vector3.up * 0.026f, Quaternion.Euler(0f, yaw, 0f), new Vector3(0.036f, 0.042f, 0.036f));
+                        Add(main, gem, at + Vector3.up * 0.042f, Quaternion.Euler(0f, yaw + 30f, 0f), new Vector3(0.027f, 0.034f, 0.027f));
+                        Add(main, gem, at + Vector3.up * 0.056f, Quaternion.Euler(0f, yaw + 60f, 0f), new Vector3(0.017f, 0.024f, 0.017f));
+                    }
+                    else
+                    {
+                        Add(main, gem, at + Vector3.up * 0.004f, Quaternion.Euler(0f, yaw, 0f), new Vector3(0.026f, 0.016f, 0.024f));
+                        Add(accent, gem, at + new Vector3(0.008f, 0.012f, 0.004f), Quaternion.identity, Vector3.one * 0.004f);
+                    }
+                    break;
+                case BoardBiome.Ash:
+                    Add(main, gem, at + Vector3.up * 0.006f * size, Quaternion.Euler(Jitter(random, 18f), yaw, Jitter(random, 18f)),
+                        new Vector3(0.032f, 0.028f, 0.024f) * size);
+                    // Glowing lava crack beside the rock.
+                    Add(accent, UiMesh.Slab(0.045f * size, 0.0025f, 0.0012f, 0.0008f, 0.0004f, false), at + new Vector3(0.012f, 0.0002f, 0.01f), yaw + 40f);
+                    if (big)
+                    {
+                        // Dead tree: bare trunk with one crooked branch.
+                        var tree = at + new Vector3(-0.016f, 0f, -0.01f);
+                        Add(alt, UiMesh.Slab(0.004f, 0.004f, 0.04f, 0.001f, 0.0005f, false), tree, yaw);
+                        Add(alt, UiMesh.Slab(0.003f, 0.003f, 0.018f, 0.001f, 0.0005f, false), tree + Vector3.up * 0.026f,
+                            Quaternion.Euler(0f, yaw, 50f), Vector3.one);
+                    }
+                    break;
+                case BoardBiome.Ice:
+                    for (var k = 0; k < (big ? 3 : 2); k++)
+                    {
+                        var offset = new Vector3(Jitter(random, 0.012f), 0f, Jitter(random, 0.012f));
+                        var height = (0.035f + (float)random.NextDouble() * 0.025f) * size;
+                        Add(main, gem, at + offset + Vector3.up * height * 0.25f, Quaternion.Euler(Jitter(random, 14f), yaw, Jitter(random, 14f)),
+                            new Vector3(0.012f, height, 0.012f));
+                    }
+
+                    Add(alt, gem, at + Vector3.up * 0.002f, Quaternion.Euler(0f, yaw, 0f), new Vector3(0.034f, 0.01f, 0.03f) * size);
+                    Add(accent, gem, at + new Vector3(0.006f, 0.01f, -0.006f), Quaternion.identity, Vector3.one * 0.003f);
+                    break;
+                default:
+                    if (big)
+                    {
+                        // Standing stone with a rune crystal growing at its foot.
+                        Add(main, UiMesh.Slab(0.016f, 0.01f, 0.048f, 0.003f, 0.0015f, false), at, yaw);
+                    }
+
+                    for (var k = 0; k < 3; k++)
+                    {
+                        var offset = new Vector3(0.012f + Jitter(random, 0.008f), 0f, Jitter(random, 0.01f));
+                        var height = (0.022f + (float)random.NextDouble() * 0.016f) * size;
+                        Add(accent, gem, at + offset + Vector3.up * height * 0.25f, Quaternion.Euler(Jitter(random, 20f), yaw, Jitter(random, 20f)),
+                            new Vector3(0.008f, height, 0.008f));
+                    }
+                    break;
+            }
+        }
+
+        // Light weather inside the walls: one or two mesh particle systems of low-poly gems.
+        private void BuildWeather(LevelConfig level, BoardTheme theme)
+        {
+            var span = BoardSizeMeters + borderWidth * 2f;
+            switch (theme.biome)
+            {
+                case BoardBiome.Forest:
+                    Weather("Fireflies", WorldUi.Shared("Weather_Fireflies_" + level.name, theme.accent, 2.5f, 0.3f),
+                        new Vector3(span, 0.06f, span), 0.05f, 6f, 3f, 0.0032f, 0f, 0.02f, true);
+                    break;
+                case BoardBiome.Ash:
+                    Weather("Ash", WorldUi.Shared("Weather_Ash_" + level.name, theme.weather, 0f, 0.1f),
+                        new Vector3(span, 0.01f, span), 0.3f, 10f, 4f, 0.0034f, -0.028f, 0.01f, false);
+                    Weather("Embers", WorldUi.Shared("Weather_Embers_" + level.name, theme.accent, 3f, 0.3f),
+                        new Vector3(span, 0.01f, span), 0.005f, 5f, 2.5f, 0.0024f, 0.03f, 0.015f, true);
+                    break;
+                case BoardBiome.Ice:
+                    Weather("Snow", WorldUi.Shared("Weather_Snow_" + level.name, theme.weather, 0.4f, 0.4f),
+                        new Vector3(span, 0.01f, span), 0.32f, 10f, 6f, 0.0038f, -0.032f, 0.012f, false);
+                    break;
+                default:
+                    Weather("Motes", WorldUi.Shared("Weather_Motes_" + level.name, theme.accent, 2.5f, 0.3f),
+                        new Vector3(span, 0.01f, span), 0.005f, 7f, 3f, 0.003f, 0.02f, 0.012f, true);
+                    break;
+            }
+        }
+
+        private void Weather(string name, Material material, Vector3 box, float height, float lifetime, float rate, float size,
+            float verticalSpeed, float noise, bool blink)
+        {
+            var go = new GameObject("Weather_" + name);
+            go.transform.SetParent(_visualRoot, false);
+            go.transform.localPosition = Vector3.up * height;
+            var system = go.AddComponent<ParticleSystem>();
+            system.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+
+            var main = system.main;
+            main.loop = true;
+            main.prewarm = true;
+            main.startLifetime = lifetime;
+            main.startSpeed = 0f;
+            main.startSize = new ParticleSystem.MinMaxCurve(size * 0.7f, size * 1.2f);
+            main.startRotation3D = true;
+            main.startRotationX = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
+            main.startRotationY = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
+            main.startRotationZ = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
+            main.maxParticles = Mathf.CeilToInt(lifetime * rate * 1.3f);
+            main.simulationSpace = ParticleSystemSimulationSpace.Local;
+            main.scalingMode = ParticleSystemScalingMode.Hierarchy;
+
+            var emission = system.emission;
+            emission.rateOverTime = rate;
+
+            var shape = system.shape;
+            shape.shapeType = ParticleSystemShapeType.Box;
+            shape.scale = box;
+
+            var velocity = system.velocityOverLifetime;
+            velocity.enabled = true;
+            velocity.space = ParticleSystemSimulationSpace.Local;
+            velocity.x = new ParticleSystem.MinMaxCurve(0f);
+            velocity.y = new ParticleSystem.MinMaxCurve(verticalSpeed);
+            velocity.z = new ParticleSystem.MinMaxCurve(0f);
+
+            var turbulence = system.noise;
+            turbulence.enabled = true;
+            turbulence.strength = noise;
+            turbulence.frequency = 0.6f;
+            turbulence.scrollSpeed = 0.2f;
+
+            var rotation = system.rotationOverLifetime;
+            rotation.enabled = true;
+            rotation.z = new ParticleSystem.MinMaxCurve(-1.5f, 1.5f);
+
+            // Fade in and out by size (the lit material has no alpha); fireflies pulse.
+            var sizeOverLife = system.sizeOverLifetime;
+            sizeOverLife.enabled = true;
+            var curve = blink
+                ? new AnimationCurve(new Keyframe(0f, 0f), new Keyframe(0.2f, 1f), new Keyframe(0.35f, 0.3f), new Keyframe(0.55f, 1f),
+                    new Keyframe(0.75f, 0.4f), new Keyframe(1f, 0f))
+                : new AnimationCurve(new Keyframe(0f, 0f), new Keyframe(0.1f, 1f), new Keyframe(0.85f, 1f), new Keyframe(1f, 0f));
+            sizeOverLife.size = new ParticleSystem.MinMaxCurve(1f, curve);
+
+            var renderer = go.GetComponent<ParticleSystemRenderer>();
+            renderer.renderMode = ParticleSystemRenderMode.Mesh;
+            renderer.mesh = UiMesh.Gem();
+            renderer.sharedMaterial = material;
+            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
+            renderer.alignment = ParticleSystemRenderSpace.Local;
+            system.Play();
         }
 
         private void BuildCells(LevelConfig level, System.Random random, Batch grassA, Batch grassB, Batch roadA, Batch roadB)
@@ -235,14 +430,17 @@ namespace RuneDefense.Presentation
         {
             if (_flames.Count == 0) return;
             var t = Time.time;
+            _torchLevel = Mathf.MoveTowards(_torchLevel, _torchTarget, Time.deltaTime / 1.5f);
             for (var i = 0; i < _flames.Count; i++)
             {
-                var flicker = 1.6f + 0.6f * Mathf.PerlinNoise(t * 6f + i * 3.1f, i);
-                _flameBlock.SetColor(BaseColorId, _flameColor);
+                // Torches die one after another rather than all at once.
+                var level = Mathf.Clamp01(_torchLevel * 1.6f - i * 0.2f);
+                var flicker = (1.6f + 0.6f * Mathf.PerlinNoise(t * 6f + i * 3.1f, i)) * level;
+                _flameBlock.SetColor(BaseColorId, _flameColor * Mathf.Max(0.15f, level));
                 _flameBlock.SetColor(EmissionColorId, _flameColor * flicker);
                 _flames[i].SetPropertyBlock(_flameBlock);
-                var scale = 0.022f + 0.006f * Mathf.PerlinNoise(i, t * 5f);
-                _flames[i].transform.localScale = new Vector3(0.016f, scale, 0.016f);
+                var scale = (0.022f + 0.006f * Mathf.PerlinNoise(i, t * 5f)) * Mathf.Max(0.05f, level);
+                _flames[i].transform.localScale = new Vector3(0.016f * Mathf.Max(0.3f, level), scale, 0.016f * Mathf.Max(0.3f, level));
                 if (i < _torchLights.Count) GlowFx.SetColor(_torchLights[i], _flameColor * (0.17f * flicker));
             }
 
@@ -348,13 +546,12 @@ namespace RuneDefense.Presentation
 
         private static float Jitter(System.Random random, float amount) => ((float)random.NextDouble() * 2f - 1f) * amount;
 
-        private static void Add(Batch batch, Mesh mesh, Vector3 local, float yaw)
+        private static void Add(Batch batch, Mesh mesh, Vector3 local, float yaw) =>
+            Add(batch, mesh, local, Quaternion.Euler(0f, yaw, 0f), Vector3.one);
+
+        private static void Add(Batch batch, Mesh mesh, Vector3 local, Quaternion rotation, Vector3 scale)
         {
-            batch.Parts.Add(new CombineInstance
-            {
-                mesh = mesh,
-                transform = Matrix4x4.TRS(local, Quaternion.Euler(0f, yaw, 0f), Vector3.one)
-            });
+            batch.Parts.Add(new CombineInstance { mesh = mesh, transform = Matrix4x4.TRS(local, rotation, scale) });
         }
 
         private void Bake(Batch batch, string name)

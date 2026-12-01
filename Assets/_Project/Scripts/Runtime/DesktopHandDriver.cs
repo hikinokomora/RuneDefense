@@ -60,6 +60,9 @@ namespace RuneDefense.Runtime
                 if (keys.digit2Key.wasPressedThisFrame) placer.SummonByRune(RuneTemplates.Frost);
                 if (keys.digit3Key.wasPressedThisFrame) placer.SummonByRune(RuneTemplates.Fire);
                 if (keys.digit4Key.wasPressedThisFrame) placer.SummonByRune(RuneTemplates.Golem);
+                if (keys.digit7Key.wasPressedThisFrame) placer.SummonSpell(0);
+                if (keys.digit8Key.wasPressedThisFrame) placer.SummonSpell(1);
+                if (keys.digit9Key.wasPressedThisFrame) placer.SummonSpell(2);
                 if (keys.escapeKey.wasPressedThisFrame) { placer.CancelHold(); _dragging = false; }
                 if (keys.spaceKey.wasPressedThisFrame) runtime.BeginWaves();
                 if (keys.pKey.wasPressedThisFrame) runtime.TogglePause();
@@ -71,8 +74,11 @@ namespace RuneDefense.Runtime
             // Right click slaps the enemy under the cursor (stand-in for a fingertip poke).
             if (mouse.rightButton.wasPressedThisFrame)
             {
-                var enemy = FindEnemyByRay(ray);
-                if (enemy != null) runtime.TrySlap(enemy);
+                if (runtime.Dragon == null || !runtime.Dragon.TrySlapRay(ray))
+                {
+                    var enemy = FindEnemyByRay(ray);
+                    if (enemy != null) runtime.TrySlap(enemy);
+                }
             }
 
             var hovered = DiegeticButton.Raycast(ray);
@@ -83,7 +89,8 @@ namespace RuneDefense.Runtime
             bool hit = plane.Raycast(ray, out float distance);
             Vector3 point = hit ? ray.GetPoint(distance) : Vector3.zero;
             if (mouse.leftButton.wasPressedThisFrame && placer.PointerGrab(ray)) _dragging = true;
-            if (_dragging && !placer.IsHolding) _dragging = false;
+            var busy = placer.IsHolding || placer.IsHoldingSpell;
+            if (_dragging && !busy) _dragging = false;
             if (_dragging && hit) placer.PointerMove(point);
             if (mouse.leftButton.wasReleasedThisFrame && _dragging)
             {
@@ -91,8 +98,8 @@ namespace RuneDefense.Runtime
                 if (hit) placer.PointerUp(point); else placer.CancelHold();
             }
 
-            // Keys 1-4 put a figurine "in hand"; it follows the cursor until the next click.
-            if (!_dragging && placer.IsHolding && placer.Owner < 0)
+            // Keys 1-4 (figurine) and 7-9 (spell) put something "in hand"; it follows the cursor until the next click.
+            if (!_dragging && busy && placer.Owner < 0)
             {
                 if (hit) placer.PointerMove(point);
                 if (mouse.leftButton.wasPressedThisFrame) { if (hit) placer.PointerUp(point); else placer.CancelHold(); }

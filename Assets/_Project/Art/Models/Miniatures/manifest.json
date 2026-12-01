@@ -152,5 +152,27 @@
     "rig": false,
     "license": "Project-owned original geometry",
     "status": "Pending Unity validation"
+  },
+  {
+    "name": "Dragon",
+    "triangles": 506,
+    "vertices": 309,
+    "height_m": 0.05,
+    "materials": 1,
+    "source": "Original procedural Blender authoring",
+    "rig": false,
+    "license": "Project-owned original geometry",
+    "status": "Pending Unity validation"
+  },
+  {
+    "name": "DragonWing",
+    "triangles": 130,
+    "vertices": 79,
+    "height_m": 0.12,
+    "materials": 1,
+    "source": "Original procedural Blender authoring",
+    "rig": false,
+    "license": "Project-owned original geometry",
+    "status": "Pending Unity validation"
   }
 ]

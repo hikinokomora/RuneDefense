@@ -113,19 +113,21 @@ namespace RuneDefense.MR
             if (aDown) runtime.BeginWaves();
 
             // The controller tip slaps enemies like a fingertip; a buzz confirms the hit.
+            if (!_carrying && runtime.Dragon != null && runtime.Dragon.TrySlap(origin + direction * 0.04f)) Buzz(1f, 0.15f);
             var tipEnemy = runtime.FindEnemyNear(origin + direction * 0.04f);
             if (tipEnemy != null && !_carrying && runtime.TrySlap(tipEnemy)) Buzz(0.9f, 0.12f);
 
             if (bDown)
             {
-                if (placer.IsHolding) placer.CancelHold();
+                if (placer.IsHolding || placer.IsHoldingSpell) placer.CancelHold();
                 else runtime.TogglePause();
                 _carrying = false;
                 return;
             }
 
-            if (triggerDown && !placer.IsHolding && placer.PointerGrab(ray)) _carrying = true;
-            if (_carrying && !placer.IsHolding) _carrying = false;
+            var busy = placer.IsHolding || placer.IsHoldingSpell;
+            if (triggerDown && !busy && placer.PointerGrab(ray)) _carrying = true;
+            if (_carrying && !placer.IsHolding && !placer.IsHoldingSpell) _carrying = false;
             if (_carrying && hitBoard) placer.PointerMove(point);
             if (_carrying && triggerUp)
             {

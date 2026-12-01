@@ -76,6 +76,8 @@ namespace RuneDefense.Editor
             });
             SetRef(runtime, "library", library);
             SetRef(runtime, "slap", AssetDatabase.LoadAssetAtPath<SlapSettings>($"{DataFolderRoot}/SlapSettings.asset"));
+            SetRef(runtime, "dragonSettings", AssetDatabase.LoadAssetAtPath<DragonSettings>($"{DataFolderRoot}/DragonSettings.asset"));
+            SetRef(runtime, "dragonPrefab", AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/Prefabs/Board/Dragon.prefab"));
             // --- Light -------------------------------------------------------------
             var lightGo = new GameObject("KeyLight");
             var light = lightGo.AddComponent<Light>();
@@ -168,6 +170,19 @@ namespace RuneDefense.Editor
             SetHandRefs(handPlacer, "skeletons", leftHand.skeleton, rightHand.skeleton);
             var shelfItems = BuildShelf(board.transform, LoadUnits());
             SetRefArray(handPlacer, "shelfItems", shelfItems);
+
+            // Spells: caster on the app, a stand of three orbs by the right-hand keys.
+            var spells = new Object[]
+            {
+                AssetDatabase.LoadAssetAtPath<SpellDefinition>($"{DataFolderRoot}/Spells/Meteor.asset"),
+                AssetDatabase.LoadAssetAtPath<SpellDefinition>($"{DataFolderRoot}/Spells/IceWall.asset"),
+                AssetDatabase.LoadAssetAtPath<SpellDefinition>($"{DataFolderRoot}/Spells/ChainLightning.asset")
+            };
+            var caster = app.AddComponent<SpellCaster>();
+            SetRef(caster, "runtime", runtime);
+            SetRefArray(caster, "spells", spells);
+            SetRef(handPlacer, "caster", caster);
+            SetRefArray(handPlacer, "spellOrbs", BuildSpellStand(board.transform, spells, caster, runtime));
 
             var upgradeHints = summon.AddComponent<UpgradeHints>();
             SetRef(upgradeHints, "runtime", runtime);
@@ -347,6 +362,25 @@ namespace RuneDefense.Editor
             }
 
             return items.ToArray();
+        }
+
+        // Right of the board (player's right = board-local -X), behind the WAVE/PAUSE keys, in reach of the right hand.
+        private static Object[] BuildSpellStand(Transform board, Object[] spells, SpellCaster caster, GameRuntime runtime)
+        {
+            var stand = new GameObject("SpellStand");
+            stand.transform.SetParent(board, false);
+            var orbs = new List<Object>(spells.Length);
+            for (var i = 0; i < spells.Length; i++)
+            {
+                var go = new GameObject($"SpellOrb_{(spells[i] != null ? spells[i].name : i.ToString())}");
+                go.transform.SetParent(stand.transform, false);
+                go.transform.localPosition = new Vector3(-0.35f - i * 0.065f, 0f, 0.285f);
+                var orb = go.AddComponent<SpellOrb>();
+                orb.Configure((SpellDefinition)spells[i], caster, runtime);
+                orbs.Add(orb);
+            }
+
+            return orbs.ToArray();
         }
 
         private static string RuneNameFor(UnitDefinition unit)
