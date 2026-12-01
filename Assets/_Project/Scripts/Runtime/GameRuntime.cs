@@ -554,7 +554,10 @@ namespace RuneDefense.Runtime
 
             Context.UnitEvents.OnAttack = unit =>
             {
-                _audio.Play(unit.Definition.attackKind == UnitAttackKind.SingleTarget ? AudioDirector.Sfx.Shot : AudioDirector.Sfx.Hit);
+                var definition = unit.Definition;
+                _audio.Play(definition.attackKind == UnitAttackKind.AreaOfEffect ? AudioDirector.Sfx.Fire
+                    : definition.attackKind == UnitAttackKind.SlowAura ? AudioDirector.Sfx.Frost
+                    : definition.damage > 30f ? AudioDirector.Sfx.Golem : AudioDirector.Sfx.Shot);
                 _combatFx.OnAttack(unit, Grid.CellSize);
             };
 
