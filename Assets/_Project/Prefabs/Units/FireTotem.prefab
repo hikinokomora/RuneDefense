@@ -100,6 +100,7 @@ GameObject:
   m_Component:
   - component: {fileID: 911540362957970675}
   - component: {fileID: 2357743687892321451}
+  - component: {fileID: 1327006848258155594}
   m_Layer: 0
   m_Name: FireTotem
   m_TagString: Untagged
@@ -135,3 +136,15 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 590187dad3874f5438354709d41e64eb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::RuneDefense.Gameplay.Combat.Unit
+--- !u!114 &1327006848258155594
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5212124185469245667}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7cc540837d5b8f54985cc211d62daab4, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::RuneDefense.Runtime.UnitBadge

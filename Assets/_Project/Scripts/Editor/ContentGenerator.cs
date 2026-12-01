@@ -140,7 +140,8 @@ namespace RuneDefense.Editor
                 new[] { Spread(o, 8, 2f), Spread(w, 16, 1.1f, 3f), Spread(g, 12, 0.8f, 8f) },
                 new[] { Spread(g, 24, 0.7f), Spread(o, 8, 2f, 4f), Spread(w, 16, 1.2f, 6f), At(t, 1, 0, 1f, 10f), At(t, 1, 3, 1f, 16f) }
             });
-            CreateLevel(wavesL3, "Level3", "Ледяная цитадель", 150, 1.35f,
+            // Cramped by design (merges decide it); income trimmed after smart5 left 465 mana unspent.
+            CreateLevel(wavesL3, "Level3", "Ледяная цитадель", 140, 1.1f,
                 new[] { new Vector2Int(0, 0), new Vector2Int(6, 0), new Vector2Int(0, 6), new Vector2Int(6, 6) },
                 new[]
                 {
@@ -401,6 +402,7 @@ namespace RuneDefense.Editor
             go.name = name;
             go.AddComponent<Enemy>();
             go.AddComponent<HitFlash>();
+            go.AddComponent<EnemyHealthBar>();
 
             var path = $"{EnemyPrefabFolder}/{name}.prefab";
             var prefab = PrefabUtility.SaveAsPrefabAsset(go, path);
@@ -413,6 +415,7 @@ namespace RuneDefense.Editor
             var go = MiniatureAssets.Create(name);
             go.name = name;
             go.AddComponent<Unit>();
+            go.AddComponent<UnitBadge>();
 
             var path = $"{UnitPrefabFolder}/{name}.prefab";
             var prefab = PrefabUtility.SaveAsPrefabAsset(go, path);
@@ -425,6 +428,7 @@ namespace RuneDefense.Editor
             var go = MiniatureAssets.Create("Crystal");
             go.name = "Crystal";
             go.AddComponent<Crystal>();
+            go.AddComponent<CrystalView>();
 
             PrefabUtility.SaveAsPrefabAsset(go, $"{BoardPrefabFolder}/Crystal.prefab");
             UnityEngine.Object.DestroyImmediate(go);

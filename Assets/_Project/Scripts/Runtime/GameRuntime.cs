@@ -548,6 +548,8 @@ namespace RuneDefense.Runtime
                 if (enemy == null) return;
                 var flash = enemy.GetComponent<HitFlash>();
                 if (flash != null) flash.Flash();
+                var bar = enemy.GetComponent<EnemyHealthBar>();
+                if (bar != null) bar.Refresh(enemy.Hp / Mathf.Max(1f, enemy.MaxHp));
             };
 
             Context.UnitEvents.OnAttack = unit =>
@@ -561,11 +563,15 @@ namespace RuneDefense.Runtime
             {
                 _audio.Play(AudioDirector.Sfx.Place);
                 _combatFx.PlayRing(unit.transform.position, Grid.CellSize * 0.45f, new Color(1f, 0.8f, 0.4f));
+                var badge = unit.GetComponent<UnitBadge>();
+                if (badge != null) badge.SetLevel(1);
             };
             UnitMerged += unit =>
             {
                 _audio.Play(AudioDirector.Sfx.Summon);
                 _combatFx.PlayRing(unit.transform.position, Grid.CellSize * 0.8f, new Color(0.35f, 0.85f, 1f));
+                var badge = unit.GetComponent<UnitBadge>();
+                if (badge != null) badge.SetLevel(unit.Level);
             };
             Slapped += (position, killed) => _combatFx.PlayRing(position, Grid.CellSize * 0.35f, Color.white);
             Notice += _ => _audio.Play(AudioDirector.Sfx.Denied);

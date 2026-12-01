@@ -101,6 +101,7 @@ GameObject:
   - component: {fileID: 6277673646563074078}
   - component: {fileID: 9189743590930102009}
   - component: {fileID: 9149540899309731046}
+  - component: {fileID: 2299547319132600254}
   m_Layer: 0
   m_Name: Orc
   m_TagString: Untagged
@@ -148,3 +149,15 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 99ec2dc4d60c3b8439bbe06b65bedaae, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::RuneDefense.Runtime.HitFlash
+--- !u!114 &2299547319132600254
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5784675433794615332}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f86a14c17d0337b49a2d96ad67dcc991, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::RuneDefense.Runtime.EnemyHealthBar

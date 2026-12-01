@@ -1,0 +1,55 @@
+using RuneDefense.UI;
+using UnityEngine;
+
+namespace RuneDefense.Runtime
+{
+    /// <summary>Gold gems floating over a defender: two at level 2, three at level 3, none at level 1.</summary>
+    public sealed class UnitBadge : MonoBehaviour
+    {
+        private Transform[] _gems;
+        private Transform _root;
+
+        private void Awake()
+        {
+            var top = 0.05f;
+            foreach (var renderer in GetComponentsInChildren<Renderer>(true))
+                top = Mathf.Max(top, transform.InverseTransformPoint(renderer.bounds.max).y);
+
+            _root = new GameObject("LevelBadge").transform;
+            _root.SetParent(transform, false);
+            _root.localPosition = new Vector3(0f, top + 0.01f, 0f);
+            var material = WorldUi.Shared("Fx_LevelGem", new Color(1f, 0.78f, 0.3f), 0.9f, 0.6f);
+            _gems = new Transform[3];
+            for (var i = 0; i < _gems.Length; i++)
+            {
+                var go = new GameObject("Gem");
+                go.transform.SetParent(_root, false);
+                go.transform.localScale = new Vector3(0.008f, 0.011f, 0.008f);
+                go.AddComponent<MeshFilter>().sharedMesh = UiMesh.Gem();
+                var renderer = go.AddComponent<MeshRenderer>();
+                renderer.sharedMaterial = material;
+                renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                _gems[i] = go.transform;
+            }
+
+            SetLevel(1);
+        }
+
+        public void SetLevel(int level)
+        {
+            if (_gems == null) return;
+            var count = level >= 2 ? level : 0;
+            for (var i = 0; i < _gems.Length; i++)
+            {
+                _gems[i].gameObject.SetActive(i < count);
+                _gems[i].localPosition = new Vector3((i - (count - 1) * 0.5f) * 0.012f, 0f, 0f);
+            }
+        }
+
+        private void Update()
+        {
+            // Slow spin makes the badge read as magic, not geometry.
+            _root.localRotation = Quaternion.Euler(0f, Time.time * 60f, 0f);
+        }
+    }
+}

@@ -51,8 +51,8 @@ MonoBehaviour:
     - {x: 5, y: 5}
     - {x: 5, y: 3}
     - {x: 3, y: 3}
-  startingMana: 150
-  passiveManaPerSecond: 1.35
+  startingMana: 140
+  passiveManaPerSecond: 1.1
   crystalHealth: 100
   earlyStartManaBonus: 10
   waves:

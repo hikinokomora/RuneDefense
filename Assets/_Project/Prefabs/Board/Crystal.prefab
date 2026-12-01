@@ -100,6 +100,7 @@ GameObject:
   m_Component:
   - component: {fileID: 2998337595659844337}
   - component: {fileID: 3791648625118607176}
+  - component: {fileID: 5019435126282146036}
   m_Layer: 0
   m_Name: Crystal
   m_TagString: Untagged
@@ -135,3 +136,15 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 98c7eba8094ec7a449589b791d2ce1cf, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::RuneDefense.Gameplay.Combat.Crystal
+--- !u!114 &5019435126282146036
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3577866991879706101}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 85a92c3b33ae6a247ac9e2e1b479a625, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::RuneDefense.Runtime.CrystalView
