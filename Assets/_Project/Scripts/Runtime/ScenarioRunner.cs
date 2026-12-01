@@ -89,8 +89,8 @@ namespace RuneDefense.Runtime
             {
                 var old = runtime;
                 runtime.RestartLevel(LevelIndex);
-                var frames = 0;
-                while ((runtime == null || runtime == old) && frames++ < 300)
+                var reloadFrames = 0;
+                while ((runtime == null || runtime == old) && reloadFrames++ < 300)
                 {
                     yield return null;
                     runtime = FindAnyObjectByType<GameRuntime>();
@@ -139,11 +139,29 @@ namespace RuneDefense.Runtime
             var cursor = 0;
             runtime.BeginWaves();
 
+            var gcRecorder = Unity.Profiling.ProfilerRecorder.StartNew(Unity.Profiling.ProfilerCategory.Memory, "GC Allocated In Frame");
+            var mainRecorder = Unity.Profiling.ProfilerRecorder.StartNew(Unity.Profiling.ProfilerCategory.Internal, "Main Thread", 1);
+            long gcTotal = 0, gcMax = 0;
+            int gcFrames = 0, frames = 0;
+            double mainTotal = 0, mainMax = 0;
+
             while (!runtime.IsGameOver && gameTime < MaxGameSeconds)
             {
                 yield return null;
                 if (runtime.IsPaused) continue;
                 gameTime += Time.deltaTime;
+
+                if (runtime.Context.Waves.State == Gameplay.Waves.WaveController.WaveState.Combat && frames < 100000)
+                {
+                    frames++;
+                    var gc = gcRecorder.Valid ? gcRecorder.LastValue : 0;
+                    gcTotal += gc;
+                    if (gc > 0) gcFrames++;
+                    if (gc > gcMax) gcMax = gc;
+                    var ms = mainRecorder.Valid ? mainRecorder.LastValue * 1e-6 : 0;
+                    mainTotal += ms;
+                    if (ms > mainMax) mainMax = ms;
+                }
 
                 // Waves after the first start on their own timer; the bot also starts them early.
                 if (runtime.Context.Waves.State == Gameplay.Waves.WaveController.WaveState.Preparation &&
@@ -171,6 +189,11 @@ namespace RuneDefense.Runtime
                     shot++;
                 }
             }
+
+            Log($"PERF combatFrames={frames} gcAvg={(frames > 0 ? gcTotal / frames : 0)}B gcMax={gcMax}B " +
+                $"framesWithGc={(frames > 0 ? gcFrames * 100 / frames : 0)}% mainAvg={(frames > 0 ? mainTotal / frames : 0):0.00}ms mainMax={mainMax:0.00}ms (editor)");
+            gcRecorder.Dispose();
+            mainRecorder.Dispose();
 
             Time.timeScale = 1f;
             yield return null;
