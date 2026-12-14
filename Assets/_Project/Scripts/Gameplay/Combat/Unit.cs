@@ -101,6 +101,13 @@ namespace RuneDefense.Gameplay.Combat
         }
 
         /// <summary>World position of the last enemy this unit hit (for projectile visuals).</summary>
+        internal void Reposition(Matrix4x4 delta)
+        {
+            worldPosition = grid.CellToWorld(cell);
+            cellSize = grid.CellSize;
+            LastTargetPosition = delta.MultiplyPoint3x4(LastTargetPosition);
+        }
+
         public Vector3 LastTargetPosition { get; private set; }
 
         /// <summary>True while a hand or pointer carries the unit; it does not attack meanwhile.</summary>

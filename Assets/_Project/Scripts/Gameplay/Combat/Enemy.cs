@@ -38,6 +38,8 @@ namespace RuneDefense.Gameplay.Combat
         public bool IsAlive => alive;
 
         /// <summary>Distance walked along the route in metres.</summary>
+        internal void RescaleProgress(float ratio) => routeDistance *= ratio;
+
         public float RouteDistance => routeDistance;
 
         /// <summary>Balance data this enemy was spawned from.</summary>

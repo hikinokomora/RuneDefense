@@ -157,6 +157,24 @@ namespace RuneDefense.Runtime
         }
 
         /// <summary>Board scale (small tables) applied to effect sizes.</summary>
+        internal void Reposition(Matrix4x4 delta, float ratio)
+        {
+            _scale *= ratio;
+            for (var i = 0; i < _arrows.Length; i++)
+            {
+                _arrows[i].From = delta.MultiplyPoint3x4(_arrows[i].From);
+                _arrows[i].To = delta.MultiplyPoint3x4(_arrows[i].To);
+            }
+            for (var i = 0; i < _balls.Length; i++)
+            {
+                _balls[i].From = delta.MultiplyPoint3x4(_balls[i].From);
+                _balls[i].To = delta.MultiplyPoint3x4(_balls[i].To);
+            }
+            for (var i = 0; i < _ranges.Length; i++) _ranges[i].Radius *= ratio;
+            for (var i = 0; i < _rings.Length; i++) _rings[i].Radius *= ratio;
+            for (var i = 0; i < _glows.Length; i++) _glows[i].Diameter *= ratio;
+        }
+
         public void SetScale(float scale) => _scale = scale;
 
         /// <summary>Meteors currently falling (verification captures).</summary>

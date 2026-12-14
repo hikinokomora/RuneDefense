@@ -15,7 +15,7 @@ namespace RuneDefense.Gameplay.Core
         private readonly float[] cumulativeLengths;
         private readonly float[] segmentLengths;
         private readonly Vector3[] segmentDirections;
-        private readonly float length;
+        private float length;
 
         /// <summary>Total polyline length in metres.</summary>
         public float Length => length;
@@ -105,6 +105,18 @@ namespace RuneDefense.Gameplay.Core
             if (index <= 0) return points[0];
             if (index >= points.Length) return points[points.Length - 1];
             return points[index];
+        }
+
+        internal void Reposition(Matrix4x4 delta, float ratio)
+        {
+            length *= ratio;
+            for (var i = 0; i < points.Length; i++) points[i] = delta.MultiplyPoint3x4(points[i]);
+            for (var i = 0; i < segmentLengths.Length; i++)
+            {
+                segmentDirections[i] = delta.MultiplyVector(segmentDirections[i]).normalized;
+                segmentLengths[i] *= ratio;
+                cumulativeLengths[i + 1] *= ratio;
+            }
         }
 
         private int FindSegment(float distance)

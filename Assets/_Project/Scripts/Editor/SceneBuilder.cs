@@ -149,8 +149,8 @@ namespace RuneDefense.Editor
             xrRoot.AddComponent<XrRigGate>();
 
             // --- Hands ------------------------------------------------------------
-            var leftHand = SetupHand(rig, "LeftHandAnchor", OVRSkeleton.SkeletonType.HandLeft);
-            var rightHand = SetupHand(rig, "RightHandAnchor", OVRSkeleton.SkeletonType.HandRight);
+            var leftHand = SetupHand(rig, "LeftHandAnchor", OVRHand.Hand.HandLeft);
+            var rightHand = SetupHand(rig, "RightHandAnchor", OVRHand.Hand.HandRight);
             SetRef(placer, "leftHand", leftHand.hand);
             SetRef(placer, "rightHand", rightHand.hand);
             SetRef(placer, "aimSource", rig.centerEyeAnchor);
@@ -184,6 +184,15 @@ namespace RuneDefense.Editor
             SetRefArray(caster, "spells", spells);
             SetRef(handPlacer, "caster", caster);
             SetRefArray(handPlacer, "spellOrbs", BuildSpellStand(board.transform, spells, caster, runtime));
+
+            // Wrist menu: mana and spells above the left palm when it turns up (stand stays for controllers/PC).
+            var wrist = summon.AddComponent<WristMenu>();
+            SetRef(wrist, "hand", leftHand.hand);
+            SetRef(wrist, "skeleton", leftHand.skeleton);
+            SetRef(wrist, "head", rig.centerEyeAnchor);
+            SetRef(wrist, "runtime", runtime);
+            SetRef(wrist, "caster", caster);
+            SetRef(wrist, "placer", handPlacer);
 
             var upgradeHints = summon.AddComponent<UpgradeHints>();
             SetRef(upgradeHints, "runtime", runtime);
@@ -273,7 +282,7 @@ namespace RuneDefense.Editor
         }
 
         private static (OVRHand hand, OVRSkeleton skeleton) SetupHand(OVRCameraRig rig, string anchorName,
-            OVRSkeleton.SkeletonType type)
+            OVRHand.Hand side)
         {
             var anchor = rig.transform.Find("TrackingSpace/" + anchorName);
             if (anchor == null)
@@ -298,13 +307,14 @@ namespace RuneDefense.Editor
             var skeleton = go.GetComponent<OVRSkeleton>();
             if (skeleton == null) skeleton = go.AddComponent<OVRSkeleton>();
 
-            var so = new SerializedObject(skeleton);
-            var typeProperty = so.FindProperty("_skeletonType");
-            if (typeProperty != null)
-            {
-                typeProperty.enumValueIndex = (int)type;
-                so.ApplyModifiedPropertiesWithoutUndo();
-            }
+            var handObject = new SerializedObject(hand);
+            handObject.FindProperty("HandType").intValue = (int)side;
+            handObject.ApplyModifiedPropertiesWithoutUndo();
+
+            var provider = (OVRSkeleton.IOVRSkeletonDataProvider)hand;
+            var skeletonObject = new SerializedObject(skeleton);
+            skeletonObject.FindProperty("_skeletonType").intValue = (int)provider.GetSkeletonType();
+            skeletonObject.ApplyModifiedPropertiesWithoutUndo();
 
             return (hand, skeleton);
         }

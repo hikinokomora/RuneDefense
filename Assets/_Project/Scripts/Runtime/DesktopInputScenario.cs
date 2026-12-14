@@ -83,7 +83,10 @@ namespace RuneDefense.Runtime
             {
                 if (button == null || !button.name.StartsWith("Level") || button.name == "Levels") continue;
                 var index = int.Parse(button.name.Substring(5));
-                lockedOk &= button.Interactable == (index < unlocked);
+                // Campaign maps by the saved unlock count; the endless siege opens after the campaign.
+                var campaign = runtime.Library != null ? runtime.Library.CampaignCount : 3;
+                var expected = index < campaign ? index < unlocked : SaveService.CampaignCompleted;
+                lockedOk &= button.Interactable == expected;
             }
             Check($"level cards follow saved unlocks ({unlocked} open)", lockedOk);
             EyeCapture.Capture(runtime.BoardTransform, ScenarioRunner.OutputFolder + "/eye_levels.png");
@@ -242,14 +245,21 @@ namespace RuneDefense.Runtime
             Check("ВОЛНА starts the session", runtime.HasStarted);
             yield return null;
             Check("route arrows hidden during the wave", paths != null && paths.VisibleArrows == 0);
-            Check("tutorial step 4 (rune)", hints.CurrentStep == 4);
+            Check("tutorial step 4 (slap)", hints.CurrentStep == 4);
+            yield return ClickButton("TutorialSkip");
+            Check("tutorial step 5 (rune)", hints.CurrentStep == 5);
             yield return Key(UnityEngine.InputSystem.Key.Digit1);
             Check("key 1 summons an archer into the hand", placer.IsHolding && placer.Held == archer);
-            Check("tutorial step 5 (menu)", hints.CurrentStep == 5);
-            yield return new WaitForSecondsRealtime(0.5f);
-            yield return ClickButton("TutorialSkip");
-            Check("tutorial finished by Дальше", hints.CurrentStep == 0);
+            Check("tutorial step 6 (place summon)", hints.CurrentStep == 6);
             yield return Key(UnityEngine.InputSystem.Key.Escape);
+            yield return null;
+            Check("cancel returns to rune", hints.CurrentStep == 5);
+            foreach (var expected in new[] { 7, 8, 9, 0 })
+            {
+                yield return new WaitForSecondsRealtime(.5f);
+                yield return ClickButton("TutorialSkip");
+                Check("tutorial advance to " + expected, hints.CurrentStep == expected);
+            }
 
             // Slap: right click on the first goblin that walks onto the board.
             var waitFrames = 0;
@@ -302,13 +312,23 @@ namespace RuneDefense.Runtime
                     }
 
                     for (var f = 0; f < 1200 && (foe = WaitEnemy(runtime)) == null; f++) yield return null;
-                    var orb = placer.SpellOrbs[0];
+                    // Wrist menu: a stand-in palm to the left of the board, facing up.
+                    var palm = new GameObject("TestPalm").transform;
+                    palm.position = runtime.BoardTransform.TransformPoint(new Vector3(0.2f, 0.08f, 0.22f));
+                    WristMenu.TestAnchor = palm;
+                    yield return new WaitForSecondsRealtime(0.35f);
+                    var wrist = FindAnyObjectByType<WristMenu>();
+                    Check("palm up shows the wrist menu (mana + 3 spells)", wrist != null && wrist.Visible && wrist.Orbs != null && wrist.Orbs.Length == 3);
+                    EyeCapture.Capture(runtime.BoardTransform, ScenarioRunner.OutputFolder + "/eye_wrist.png");
+                    var orb = wrist != null && wrist.Orbs != null ? wrist.Orbs[0] : placer.SpellOrbs[0];
                     Check("an enemy for the meteor test", foe != null);
                     if (foe != null && orb != null)
                     {
                         var aim = foe.transform.position;
                         yield return Drag(orb.GrabPoint, aim);
-                        Check("meteor dragged from the stand is cast", caster.CastCount == casts + 3);
+                        Check("meteor dragged from the wrist menu is cast", caster.CastCount == casts + 3);
+                        WristMenu.TestAnchor = null;
+                        Destroy(palm.gameObject);
                         yield return new WaitForSecondsRealtime(0.45f);
                         EyeCapture.Capture(runtime.BoardTransform, ScenarioRunner.OutputFolder + "/eye_spell_meteor.png");
                         yield return new WaitForSecondsRealtime(0.4f);

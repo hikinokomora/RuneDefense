@@ -3,13 +3,14 @@
 namespace RuneDefense.MR
 {
     /// <summary>
-    /// Minimal runtime setup for a passthrough MR session on Quest 3.
+    /// Minimal runtime setup for a passthrough MR session on Quest.
     /// Lives on the bootstrap scene root together with OVRCameraRig.
     /// </summary>
     public sealed class MrRig : MonoBehaviour
     {
         [SerializeField] private OVRCameraRig cameraRig;
         [SerializeField] private OVRPassthroughLayer passthroughLayer;
+        [SerializeField, Min(.01f)] private float handNearClipMeters = .03f;
 
         [Tooltip("Enable the color pass-through underlay.")]
         [SerializeField] private bool enablePassthrough = true;
@@ -31,6 +32,10 @@ namespace RuneDefense.MR
                 Debug.LogError("[MrRig] OVRCameraRig not found in the scene.");
                 return;
             }
+
+            // Both the centre camera and the optional per-eye cameras render close hand gestures.
+            foreach (var eye in cameraRig.GetComponentsInChildren<Camera>(true))
+                eye.nearClipPlane = Mathf.Min(eye.nearClipPlane, handNearClipMeters);
 
             if (requestScenePermission && !OVRPermissionsRequester.IsPermissionGranted(
                     OVRPermissionsRequester.Permission.Scene))

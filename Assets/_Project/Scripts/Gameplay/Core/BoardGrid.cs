@@ -14,10 +14,10 @@ namespace RuneDefense.Gameplay.Core
         private const float MinCellSize = 0.001f;
 
         private readonly int size;
-        private readonly float cellSize;
-        private readonly Vector3 origin;
-        private readonly Vector3 axisX;
-        private readonly Vector3 axisY;
+        private float cellSize;
+        private Vector3 origin;
+        private Vector3 axisX;
+        private Vector3 axisY;
         private readonly Cell[,] cells;
         private readonly List<Vector2Int> placeableCells;
 
@@ -32,6 +32,17 @@ namespace RuneDefense.Gameplay.Core
 
         /// <summary>Free cells adjacent to a route, ordered for highlighting. Do not mutate.</summary>
         public List<Vector2Int> PlaceableCells => placeableCells;
+
+        internal void Reposition(Matrix4x4 delta, float ratio)
+        {
+            origin = delta.MultiplyPoint3x4(origin);
+            axisX = delta.MultiplyVector(axisX).normalized;
+            axisY = delta.MultiplyVector(axisY).normalized;
+            cellSize *= ratio;
+            for (var x = 0; x < size; x++)
+                for (var y = 0; y < size; y++)
+                    cells[x, y].worldPosition = CellToWorld(new Vector2Int(x, y));
+        }
 
         /// <summary>Builds the grid, marks route cells as Path and collects placeable cells.</summary>
         public BoardGrid(LevelConfig level, Transform root, float yOffset = 0f)

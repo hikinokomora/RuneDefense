@@ -105,6 +105,92 @@ namespace RuneDefense.Runtime
             if (clip != null) _source.PlayOneShot(clip, volume);
         }
 
+        private const int SpatialVoices = 10;
+        private AudioSource[] _voices;
+        private int _nextVoice;
+
+        /// <summary>
+        /// Sound from a point in the room: arrows twang at the archer, the crystal rings at the crystal, the dragon
+        /// roars from where it flies. Unity's built-in 3D panning and distance roll-off tuned for a tabletop.
+        /// </summary>
+        public void Play(Sfx sfx, Vector3 position)
+        {
+            if (s_clips == null) return;
+            var index = (int)sfx;
+            var now = Time.unscaledTime;
+            if (now - _lastPlayed[index] < MinInterval[index]) return;
+            _lastPlayed[index] = now;
+            var clip = s_clips[index];
+            if (clip == null) return;
+            if (_voices == null) BuildVoices();
+            var voice = _voices[_nextVoice];
+            _nextVoice = (_nextVoice + 1) % _voices.Length;
+            voice.transform.position = position;
+            voice.clip = clip;
+            voice.volume = volume;
+            voice.Play();
+        }
+
+        private static AudioClip s_wings;
+
+        /// <summary>Looping wing beats that follow a flying object (the dragon), heard from where it is.</summary>
+        public AudioSource AttachWingLoop(Transform target)
+        {
+            if (s_wings == null) s_wings = BuildWings();
+            var source = target.gameObject.AddComponent<AudioSource>();
+            source.clip = s_wings;
+            source.loop = true;
+            source.playOnAwake = false;
+            source.spatialBlend = 1f;
+            source.rolloffMode = AudioRolloffMode.Logarithmic;
+            source.minDistance = 0.3f;
+            source.maxDistance = 6f;
+            source.dopplerLevel = 0f;
+            source.volume = volume * 0.8f;
+            return source;
+        }
+
+        // Two seconds of heavy wing beats: low noise pulsed about twice a second; seamless loop.
+        private static AudioClip BuildWings()
+        {
+            var samples = Samples(2f);
+            var data = new float[samples];
+            var random = new System.Random(5);
+            var last = 0f;
+            for (var i = 0; i < samples; i++)
+            {
+                var t = i / (float)SampleRate;
+                last = Mathf.Lerp(last, (float)(random.NextDouble() * 2.0 - 1.0), 0.08f);
+                var beat = Mathf.Pow(Mathf.Max(0f, Mathf.Sin(2f * Mathf.PI * 2f * t)), 3f);
+                data[i] = last * (0.15f + beat) * 2.2f;
+            }
+
+            Normalize(data, 0.8f);
+            var clip = AudioClip.Create("wings", samples, 1, SampleRate, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        private void BuildVoices()
+        {
+            _voices = new AudioSource[SpatialVoices];
+            for (var i = 0; i < _voices.Length; i++)
+            {
+                var go = new GameObject("SpatialVoice");
+                go.transform.SetParent(transform, false);
+                var source = go.AddComponent<AudioSource>();
+                source.playOnAwake = false;
+                source.spatialBlend = 1f;
+                source.rolloffMode = AudioRolloffMode.Logarithmic;
+                // Tabletop distances: full level within 35 cm, still audible across a room.
+                source.minDistance = 0.35f;
+                source.maxDistance = 6f;
+                source.dopplerLevel = 0f;
+                source.spread = 30f;
+                _voices[i] = source;
+            }
+        }
+
         private static AudioClip[] BuildClips()
         {
             var clips = new AudioClip[MinInterval.Length];

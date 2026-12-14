@@ -91,6 +91,7 @@ namespace RuneDefense.Runtime
                 return;
             }
 
+            _cell = _runtime.Grid.CellSize;
             _shown = true;
             // Routes are read every frame: the fork lever can switch a portal to its second road.
             var set = _runtime.Context.Routes;

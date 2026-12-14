@@ -40,6 +40,14 @@ namespace RuneDefense.Gameplay.Core
             return flights[portalIndex] ?? routes[portalIndex];
         }
 
+        internal void Reposition(Matrix4x4 delta, float ratio)
+        {
+            // Preserve route references used by enemies already past a fork.
+            foreach (var route in routes) route?.Reposition(delta, ratio);
+            foreach (var route in forks) route?.Reposition(delta, ratio);
+            foreach (var route in flights) route?.Reposition(delta, ratio);
+        }
+
         public bool HasFork(int portalIndex) => portalIndex >= 0 && portalIndex < forks.Length && forks[portalIndex] != null;
 
         public bool IsForked(int portalIndex) => HasFork(portalIndex) && useFork[portalIndex];

@@ -98,7 +98,7 @@ namespace RuneDefense.MR
                 return;
             }
 
-            var holding = placer.IsHolding;
+            var holding = placer.IsHolding || (placer.Left != null && placer.Left.IsHolding);
             _refresh -= Time.deltaTime;
             var evaluate = holding || _refresh <= 0f;
             if (evaluate) _refresh = IdleRefreshSeconds;
@@ -173,11 +173,17 @@ namespace RuneDefense.MR
 
             if (holding)
             {
-                var level = placer.CarriedUnit != null ? placer.CarriedUnit.Level : 1;
-                var kind = runtime.EvaluateDrop(placer.Held, level, placer.CarriedUnit, unit.Cell, out _);
-                if (kind != GameRuntime.DropKind.Merge && kind != GameRuntime.DropKind.Fuse) return;
-                marker.Arrow = marker.Target = true;
-                marker.Color = kind == GameRuntime.DropKind.Merge ? MergeColor : HybridColor(definition, placer.Held);
+                for (var i = 0; i < 2; i++)
+                {
+                    var channel = i == 0 ? placer : placer.Left;
+                    if (channel == null || !channel.IsHolding) continue;
+                    var level = channel.CarriedUnit != null ? channel.CarriedUnit.Level : 1;
+                    var kind = runtime.EvaluateDrop(channel.Held, level, channel.CarriedUnit, unit.Cell, out _);
+                    if (kind != GameRuntime.DropKind.Merge && kind != GameRuntime.DropKind.Fuse) continue;
+                    marker.Arrow = marker.Target = true;
+                    marker.Color = kind == GameRuntime.DropKind.Merge ? MergeColor : HybridColor(definition, channel.Held);
+                    break;
+                }
                 return;
             }
 

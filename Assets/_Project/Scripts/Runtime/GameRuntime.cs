@@ -134,6 +134,7 @@ namespace RuneDefense.Runtime
         {
             if (waitForPlacement && placer != null && placer.RequiresPlacement && !placer.IsPlaced)
             {
+                if (boardView != null) boardView.gameObject.SetActive(false);
                 placer.BoardPlaced += _ => InitializeSession();
                 Debug.Log("[GameRuntime] waiting for board placement");
                 return;
@@ -171,7 +172,11 @@ namespace RuneDefense.Runtime
             if (boardView == null) boardView = GetComponentInChildren<BoardView>();
 
             Grid = new BoardGrid(level, boardView != null ? boardView.transform : transform);
-            if (boardView != null) boardView.Build(level, Grid);
+            if (boardView != null)
+            {
+                boardView.gameObject.SetActive(true);
+                boardView.Build(level, Grid);
+            }
 
             _enemyRoot = new GameObject("Enemies").transform;
             _enemyRoot.SetParent(transform, false);
@@ -271,7 +276,7 @@ namespace RuneDefense.Runtime
         {
             if (!HasFork || State != Flow.Playing) return;
             Context.Routes.SetFork(level.forkPortal, !ForkActive);
-            _audio?.Play(AudioDirector.Sfx.Place);
+            _audio?.Play(AudioDirector.Sfx.Place, Grid.CellToWorld(level.portalCells[level.forkPortal]));
             _combatFx?.PlayRing(Grid.CellToWorld(level.portalCells[level.forkPortal]), Grid.CellSize * 0.8f, new Color(0.75f, 0.45f, 1f));
             Debug.Log($"[GameRuntime] fork {(ForkActive ? "on" : "off")}");
         }
@@ -289,11 +294,34 @@ namespace RuneDefense.Runtime
             if (State == Flow.Menu) SetFlow(Flow.Playing);
         }
 
+        internal bool RequireOpeningUnit { get; set; }
+
         public void BeginWaves()
         {
             if (!CanInteract) return;
+            if (RequireOpeningUnit && !HasStarted && _units.Count == 0)
+            {
+                Notify("Сначала поставьте защитника или пропустите обучение");
+                return;
+            }
             HasStarted = true;
             Context.Waves.StartWaveEarly();
+        }
+
+        internal void RepositionBoard(Matrix4x4 delta, float ratio)
+        {
+            if (Context == null) return;
+            Grid.Reposition(delta, ratio);
+            Context.Routes.Reposition(delta, ratio);
+            Context.Registry.CellSize = Grid.CellSize;
+            foreach (var enemy in Context.Registry.Active) enemy.RescaleProgress(ratio);
+            foreach (var unit in _units)
+                if (unit != null && unit.IsActive) unit.Reposition(delta);
+            var scale = BoardTransform.lossyScale.x;
+            _death?.Initialize(scale, BoardTransform.position.y);
+            _combatFx?.Reposition(delta, ratio);
+            GetComponent<SpellCaster>()?.Reposition(delta, ratio);
+            Dragon?.Reposition(delta);
         }
 
         public void TogglePause()
@@ -380,7 +408,7 @@ namespace RuneDefense.Runtime
 
             if (data.occupant is Unit target)
             {
-                if (target == carried) return DropKind.None;
+                if (target == carried || target.IsCarried) return DropKind.None;
                 if (target.Definition != definition)
                 {
                     if (!FusionOpen && fusion != null && fusion.Find(target.Definition, definition) != null)
@@ -647,7 +675,7 @@ namespace RuneDefense.Runtime
 
             enemy.ApplyDamage(damage);
             var killed = !enemy.IsAlive;
-            _audio?.Play(killed ? AudioDirector.Sfx.EnemyDeath : AudioDirector.Sfx.Hit);
+            _audio?.Play(killed ? AudioDirector.Sfx.EnemyDeath : AudioDirector.Sfx.Hit, position);
             Slapped?.Invoke(position, killed);
             return true;
         }
@@ -732,7 +760,7 @@ namespace RuneDefense.Runtime
                 }
 
                 previousDied?.Invoke(enemy);
-                _audio.Play(AudioDirector.Sfx.EnemyDeath);
+                if (enemy != null) _audio.Play(AudioDirector.Sfx.EnemyDeath, enemy.transform.position);
             };
 
             _combatFx = GetComponent<CombatFx>();
@@ -765,28 +793,28 @@ namespace RuneDefense.Runtime
 
             Context.UnitEvents.OnAttack = unit =>
             {
-                _audio.Play(AttackSound(unit.Definition.fx));
+                _audio.Play(AttackSound(unit.Definition.fx), unit.transform.position);
                 _combatFx.OnAttack(unit, Grid.CellSize);
                 if (unit.TryGetComponent<MiniatureMotion>(out var motion))
                     motion.Kick(unit.Definition.fx == UnitFx.Frost ? 0.25f : unit.Definition.fx == UnitFx.Slam || unit.Definition.fx == UnitFx.Boulder ? 1f : 0.7f);
             };
             Context.UnitEvents.OnImpact = (unit, point) =>
             {
-                _audio.Play(unit.Definition.fx == UnitFx.Meteor ? AudioDirector.Sfx.MeteorImpact : AudioDirector.Sfx.Golem);
+                _audio.Play(unit.Definition.fx == UnitFx.Meteor ? AudioDirector.Sfx.MeteorImpact : AudioDirector.Sfx.Golem, point);
                 _combatFx.OnImpact(unit, point, Grid.CellSize);
             };
 
             if (crystal != null)
                 crystal.HealthChanged += (hp, max) =>
                 {
-                    _audio.Play(AudioDirector.Sfx.CrystalHit);
+                    _audio.Play(AudioDirector.Sfx.CrystalHit, crystal.transform.position);
                     var at = crystal.transform.position;
                     _combatFx.PlayRing(at, Grid.CellSize * 0.9f, new Color(1f, 0.25f, 0.2f));
                     _combatFx.Flash(at, Grid.CellSize * 2.4f, new Color(1f, 0.2f, 0.15f), 0.45f, false);
                 };
             UnitPlaced += unit =>
             {
-                _audio.Play(AudioDirector.Sfx.Place);
+                _audio.Play(AudioDirector.Sfx.Place, unit.transform.position);
                 _combatFx.PlayRing(unit.transform.position, Grid.CellSize * 0.45f, new Color(1f, 0.8f, 0.4f));
                 ShowRange(unit);
                 var badge = unit.GetComponent<UnitBadge>();
@@ -798,7 +826,7 @@ namespace RuneDefense.Runtime
             };
             UnitMerged += unit =>
             {
-                _audio.Play(AudioDirector.Sfx.Summon);
+                _audio.Play(AudioDirector.Sfx.Summon, unit.transform.position);
                 _combatFx.PlayRing(unit.transform.position, Grid.CellSize * 0.8f, new Color(0.35f, 0.85f, 1f));
                 ShowRange(unit);
                 var badge = unit.GetComponent<UnitBadge>();
@@ -806,7 +834,7 @@ namespace RuneDefense.Runtime
             };
             UnitFused += unit =>
             {
-                _audio.Play(AudioDirector.Sfx.Fusion);
+                _audio.Play(AudioDirector.Sfx.Fusion, unit.transform.position);
                 var tint = unit.Definition.tint;
                 _combatFx.PlayRing(unit.transform.position, Grid.CellSize * 0.7f, tint);
                 _combatFx.PlayRing(unit.transform.position, Grid.CellSize * 1.1f, Color.white);
@@ -850,7 +878,10 @@ namespace RuneDefense.Runtime
         private void HandleWaveStarted(int waveIndex)
         {
             Debug.Log($"[GameRuntime] wave {waveIndex + 1} started");
-            _audio?.Play(AudioDirector.Sfx.WaveStart);
+            // The horn sounds from each portal in turn would overlap; one horn from the first portal reads as "they come from there".
+            if (Grid != null && level.portalCells != null && level.portalCells.Length > 0)
+                _audio?.Play(AudioDirector.Sfx.WaveStart, Grid.CellToWorld(level.portalCells[waveIndex % level.portalCells.Length]));
+            else _audio?.Play(AudioDirector.Sfx.WaveStart);
         }
 
         private void HandleWaveCompleted(int waveIndex)
@@ -861,7 +892,7 @@ namespace RuneDefense.Runtime
                 var at = Context.Crystal.transform.position;
                 _combatFx.Sweep(at, Grid.CellSize * 4.2f, new Color(1f, 0.82f, 0.45f));
                 _combatFx.Flash(at, Grid.CellSize * 3f, new Color(1f, 0.8f, 0.4f), 0.9f, false);
-                _audio?.Play(AudioDirector.Sfx.Summon);
+                _audio?.Play(AudioDirector.Sfx.Summon, at);
             }
         }
 

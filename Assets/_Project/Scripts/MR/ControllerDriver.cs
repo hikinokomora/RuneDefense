@@ -69,9 +69,19 @@ namespace RuneDefense.MR
 
             if (surface != null && surface.RequiresPlacement && !surface.IsPlaced)
             {
+                if (surface.Adjusting)
+                {
+                    var key = DiegeticButton.Raycast(ray);
+                    if (key != null && surface.CanTouch(key.transform))
+                    {
+                        key.Hover();
+                        if (triggerDown) { key.Press(); return; }
+                    }
+                }
                 surface.AimWithRay(ray);
                 DrawRay(ray, maxRayMeters);
-                if (triggerDown || aDown) surface.Confirm();
+                if (bDown) surface.CancelAdjustment();
+                else if (triggerDown || aDown) surface.Confirm();
                 return;
             }
 

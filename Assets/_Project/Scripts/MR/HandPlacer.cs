@@ -12,7 +12,7 @@ namespace RuneDefense.MR
     /// <summary>
     /// Carrying with hands and pointers. A pinch near a shelf figurine carries a new unit; a pinch near a
     /// placed unit lifts it (move it or merge it into the same type). The carry belongs to the hand that
-    /// started it: the other hand is ignored, losing tracking cancels without spending mana.
+    /// started it. Each hand has independent visual pools and a bounded tracking grace period.
     /// </summary>
     public sealed class HandPlacer : MonoBehaviour
     {
@@ -108,6 +108,8 @@ namespace RuneDefense.MR
             for (var i = 0; i < shelfItems.Length; i++)
                 if (shelfItems[i] != null) shelfItems[i].SetLocked(!runtime.IsUnitUnlocked(shelfItems[i].Definition));
 
+            _magnet = GlowFx.Create(transform, "PinchTarget", Vector3.zero, .04f, WorldUi.AccentText);
+            _magnet.enabled = false;
             _block = new MaterialPropertyBlock();
             var ring = new GameObject("RangePreview");
             ring.transform.SetParent(transform, false);
@@ -126,7 +128,7 @@ namespace RuneDefense.MR
         public Transform TipOf(int index)
         {
             if (index < 0 || index >= hands.Length || hands[index] == null || skeletons[index] == null) return null;
-            if (!hands[index].IsTracked || !skeletons[index].IsDataValid) return null;
+            if (!hands[index].IsTracked || !skeletons[index].IsInitialized || !skeletons[index].IsDataValid) return null;
             if (_tips[index] == null)
             {
                 var bones = skeletons[index].Bones;
@@ -137,45 +139,174 @@ namespace RuneDefense.MR
             return _tips[index];
         }
 
+        private readonly Transform[] _thumbs = new Transform[2];
+        private HandPlacer _left;
+        private float _lostAt = -1f;
+        private bool _armed;
+        private Vector3 _filtered;
+        private bool _hovering;
+        private Renderer _magnet;
+        private Vector3 _attractFrom;
+        private float _attractTime;
+        private int _slot;
+        private InteractionSettings Settings => InteractionSettings.Current;
+        internal HandPlacer Left => _left;
+        internal bool Busy(int hand)
+        {
+            var channel = hand == 0 ? _left : this;
+            return channel != null && channel._owner == hand && (channel.IsHolding || channel.IsHoldingSpell);
+        }
+
+        internal int IndexOf(OVRHand hand) => hands[0] == hand ? 0 : 1;
+        internal bool Hovering(int hand) => hand == 0 ? _left != null && _left._hovering : _hovering;
+
+        private void Start()
+        {
+            // Keep the serialized instance as the controller, rune and right-hand channel.
+            // Tick the other channel explicitly so simultaneous drops resolve in a stable order.
+            _left = gameObject.AddComponent<HandPlacer>();
+            _left.enabled = false;
+            _left._slot = 1;
+            _left.runtime = runtime;
+            _left.boardRoot = boardRoot;
+            _left.boardView = boardView;
+            _left.hands = hands;
+            _left.skeletons = skeletons;
+            _left.shelfItems = shelfItems;
+            _left.spellOrbs = spellOrbs;
+            _left._wristOrbs = _wristOrbs;
+            _left.caster = caster;
+            _left.shelfGrabRadiusMeters = shelfGrabRadiusMeters;
+            _left.unitGrabRadiusMeters = unitGrabRadiusMeters;
+            _left.orbGrabRadiusMeters = orbGrabRadiusMeters;
+            _left.GrabStarted += definition => GrabStarted?.Invoke(definition);
+            _left.UnitPlaced += definition => UnitPlaced?.Invoke(definition);
+            _left.HoldCancelled += () => HoldCancelled?.Invoke();
+            _left.SpellTaken += spell => SpellTaken?.Invoke(spell);
+        }
+
+        internal bool PinchPoint(int index, out Vector3 point)
+        {
+            point = default;
+            var tip = TipOf(index);
+            if (tip == null) return false;
+            if (_thumbs[index] == null)
+            {
+                var bones = skeletons[index].Bones;
+                for (var b = 0; b < bones.Count; b++)
+                    if (bones[b].Id == OVRSkeleton.BoneId.Hand_ThumbTip) _thumbs[index] = bones[b].Transform;
+            }
+            point = _thumbs[index] != null ? (tip.position + _thumbs[index].position) * .5f : tip.position;
+            return true;
+        }
+
         private void Update()
         {
             if (runtime == null || runtime.Context == null) return;
-            PrepareGhosts();
+            TickChannel(1);
+            _left.TickChannel(0);
+        }
+
+        private void TickChannel(int index)
+        {
             UpdateSettle();
             if (!runtime.CanInteract)
             {
                 if (IsHolding || IsHoldingSpell) CancelHold();
+                SetHover(false, default);
+                _armed = false;
+                _lostAt = -1f;
                 return;
             }
 
-            for (var i = 0; i < hands.Length; i++)
+            var owned = _owner == index && (IsHolding || IsHoldingSpell);
+            if (!PinchPoint(index, out var point))
             {
-                var tip = TipOf(i);
-                if (tip == null)
-                {
-                    _wasPinching[i] = false;
-                    if (_owner == i) CancelHold();
-                    continue;
-                }
-
-                var pinch = hands[i].GetFingerIsPinching(OVRHand.HandFinger.Index);
-                var down = pinch && !_wasPinching[i];
-                var up = !pinch && _wasPinching[i];
-                _wasPinching[i] = pinch;
-                if (!IsHolding && !IsHoldingSpell && down) TryGrab(tip.position, i);
-                if ((!IsHolding && !IsHoldingSpell) || _owner != i) continue;
-                if (IsHoldingSpell)
-                {
-                    UpdateSpell(tip.position);
-                    if (_requirePinch) { if (down) _requirePinch = false; }
-                    else if (up) ReleaseSpell(tip.position);
-                    continue;
-                }
-
-                UpdateCarry(tip.position);
-                if (_requirePinch) { if (down) _requirePinch = false; }
-                else if (up) Release(tip.position);
+                SetHover(false, default);
+                _armed = false;
+                if (_lostAt < 0f) _lostAt = Time.unscaledTime;
+                if (owned && Time.unscaledTime - _lostAt >= Settings.trackingGrace) CancelHold();
+                return;
             }
+
+            PrepareGhosts();
+            var pinch = hands[index].GetFingerIsPinching(OVRHand.HandFinger.Index);
+            if (_lostAt >= 0f && owned)
+            {
+                // A release while invisible must never purchase, merge or cast.
+                if (Time.unscaledTime - _lostAt >= Settings.trackingGrace || (!pinch && !_requirePinch))
+                {
+                    CancelHold();
+                    owned = false;
+                }
+                else
+                {
+                    _armed = true;
+                    _wasPinching[index] = pinch;
+                    _filtered = point;
+                    _hanging = false;
+                }
+            }
+            _lostAt = -1f;
+            if (!pinch) _armed = true;
+            var down = _armed && pinch && !_wasPinching[index];
+            var up = !pinch && _wasPinching[index];
+            _wasPinching[index] = pinch;
+            if (!IsHolding && !IsHoldingSpell && down) TryGrab(point, index);
+            if ((!IsHolding && !IsHoldingSpell) || _owner != index)
+            {
+                if (!pinch && !IsHolding && !IsHoldingSpell) PreviewGrab(TipOf(index).position);
+                else SetHover(false, default);
+                return;
+            }
+
+            SetHover(false, default);
+            _filtered = !owned || down || _requirePinch ? point :
+                Vector3.Lerp(_filtered, point, 1f - Mathf.Exp(-Settings.pinchSmoothing * Time.unscaledDeltaTime));
+            if (IsHoldingSpell) UpdateSpell(_filtered);
+            else UpdateCarry(_filtered);
+            if (_requirePinch) { if (down) _requirePinch = false; }
+            else if (up)
+            {
+                if (IsHoldingSpell) ReleaseSpell(_filtered);
+                else Release(_filtered);
+            }
+        }
+
+        private void SetHover(bool visible, Vector3 target)
+        {
+            _hovering = visible;
+            if (_magnet == null) return;
+            _magnet.enabled = visible;
+            if (!visible) return;
+            _magnet.transform.position = target;
+            _magnet.transform.localScale = Vector3.one * (Settings.hoverRadius * (3f + .4f * Mathf.Sin(Time.time * 8f)));
+        }
+
+        private void PreviewGrab(Vector3 tip)
+        {
+            var orb = NearestOrb(tip);
+            if (orb != null) { SetHover(true, orb.GrabPoint); return; }
+            var item = NearestShelf(tip);
+            if (item != null) { SetHover(!item.Locked, ShelfGrabPoint(item)); return; }
+            var unit = runtime.FindUnitNear(tip, unitGrabRadiusMeters * boardRoot.lossyScale.x + Settings.magneticReach);
+            SetHover(unit != null, unit != null ? unit.transform.position + boardRoot.up * (.03f * boardRoot.lossyScale.x) : default);
+        }
+
+        private ShelfItem NearestShelf(Vector3 tip)
+        {
+            ShelfItem best = null;
+            var closest = shelfGrabRadiusMeters * boardRoot.lossyScale.x + Settings.magneticReach;
+            for (var i = 0; i < shelfItems.Length; i++)
+            {
+                var item = shelfItems[i];
+                if (item == null) continue;
+                var d = Vector3.Distance(tip, ShelfGrabPoint(item));
+                if (d >= closest) continue;
+                closest = d;
+                best = item;
+            }
+            return best;
         }
 
         private void TryGrab(Vector3 tip, int owner)
@@ -187,25 +318,19 @@ namespace RuneDefense.MR
                 return;
             }
 
-            ShelfItem best = null;
-            var closest = shelfGrabRadiusMeters * boardRoot.lossyScale.x;
-            for (var i = 0; i < shelfItems.Length; i++)
-            {
-                var item = shelfItems[i];
-                if (item == null) continue;
-                var d = Vector3.Distance(tip, ShelfGrabPoint(item));
-                if (d >= closest) continue;
-                closest = d;
-                best = item;
-            }
-
+            var best = NearestShelf(tip);
             if (best != null)
             {
                 BeginHold(best.Definition, owner);
+                if (IsHolding)
+                {
+                    _attractFrom = best.transform.position + boardRoot.up * (HangLength * boardRoot.lossyScale.x);
+                    _attractTime = Settings.pullSeconds;
+                }
                 return;
             }
 
-            var unit = runtime.FindUnitNear(tip, unitGrabRadiusMeters * boardRoot.lossyScale.x);
+            var unit = runtime.FindUnitNear(tip, unitGrabRadiusMeters * boardRoot.lossyScale.x + Settings.magneticReach);
             if (unit != null) BeginCarryUnit(unit, owner);
         }
 
@@ -269,12 +394,19 @@ namespace RuneDefense.MR
             if (visual != null)
             {
                 if (!visual.activeSelf) visual.SetActive(true);
-                Hang(visual.transform, tip);
+                var pivot = tip;
+                if (_attractTime > 0f)
+                {
+                    _attractTime = Mathf.Max(0f, _attractTime - Time.unscaledDeltaTime);
+                    var t = _attractTime / Mathf.Max(.001f, Settings.pullSeconds);
+                    pivot = Vector3.Lerp(tip, _attractFrom, t * t);
+                }
+                Hang(visual.transform, pivot);
             }
 
             if (!inside)
             {
-                boardView.ClearPreview();
+                boardView.ClearPreview(_slot);
                 HideRange();
                 return;
             }
@@ -284,7 +416,7 @@ namespace RuneDefense.MR
             _preview[0] = cell;
             var home = CarriedUnit != null && cell == CarriedUnit.Cell;
             var valid = kind != GameRuntime.DropKind.None || home;
-            boardView.SetPreview(_preview, valid);
+            boardView.SetPreview(_preview, valid, _slot);
 
             var result = runtime.DropResult(kind, Held, level, cell, out var resultLevel);
             ShowRange(runtime.Grid.CellToWorld(cell), UnitStats.Radius(result, resultLevel) * runtime.Grid.CellSize, valid);
@@ -387,6 +519,13 @@ namespace RuneDefense.MR
         private void UpdateSettle()
         {
             if (_settleUnit == null) return;
+            if (runtime.IsPaused)
+            {
+                if (_settleUnit.IsActive && !_settleUnit.IsCarried)
+                    _settleUnit.transform.SetPositionAndRotation(runtime.Grid.CellToWorld(_settleUnit.Cell), boardRoot.rotation);
+                _settleUnit = null;
+                return;
+            }
             if (!_settleUnit.IsActive || _settleUnit.IsCarried)
             {
                 _settleUnit = null;
@@ -454,12 +593,13 @@ namespace RuneDefense.MR
         private void ClearCarryState()
         {
             Held = null;
+            _attractTime = 0f;
             CarriedUnit = null;
             _owner = -1;
             _requirePinch = false;
             if (_ghost != null) _ghost.SetActive(false);
             _ghost = null;
-            if (boardView != null) boardView.ClearPreview();
+            if (boardView != null) boardView.ClearPreview(_slot);
             HideRange();
             if (_carryShadow != null) _carryShadow.gameObject.SetActive(false);
         }
@@ -604,16 +744,31 @@ namespace RuneDefense.MR
             HideRange();
         }
 
+        private SpellOrb[] _wristOrbs = System.Array.Empty<SpellOrb>();
+
+        /// <summary>Spell gems shown elsewhere (the wrist menu); grabbed only while visible.</summary>
+        public void RegisterOrbs(SpellOrb[] orbs)
+        {
+            _wristOrbs = orbs ?? Array.Empty<SpellOrb>();
+            if (_left != null) _left._wristOrbs = _wristOrbs;
+        }
+
+        private SpellOrb OrbAt(int index) => index < spellOrbs.Length ? spellOrbs[index] : _wristOrbs[index - spellOrbs.Length];
+
+        private int OrbCount => (spellOrbs != null ? spellOrbs.Length : 0) + _wristOrbs.Length;
+
         private SpellOrb NearestOrb(Vector3 tip)
         {
             if (spellOrbs == null) return null;
             SpellOrb best = null;
+            // Wrist gems sit close together: a tighter grab radius there.
             var closest = orbGrabRadiusMeters * boardRoot.lossyScale.x;
-            for (var i = 0; i < spellOrbs.Length; i++)
+            for (var i = 0; i < OrbCount; i++)
             {
-                var orb = spellOrbs[i];
-                if (orb == null) continue;
+                var orb = OrbAt(i);
+                if (orb == null || !orb.isActiveAndEnabled) continue;
                 var d = Vector3.Distance(tip, orb.GrabPoint);
+                if (i >= spellOrbs.Length) d *= 1.6f;
                 if (d >= closest) continue;
                 closest = d;
                 best = orb;
@@ -627,10 +782,10 @@ namespace RuneDefense.MR
             if (spellOrbs == null) return null;
             SpellOrb best = null;
             var closest = orbGrabRadiusMeters * boardRoot.lossyScale.x * .8f;
-            for (var i = 0; i < spellOrbs.Length; i++)
+            for (var i = 0; i < OrbCount; i++)
             {
-                var orb = spellOrbs[i];
-                if (orb == null) continue;
+                var orb = OrbAt(i);
+                if (orb == null || !orb.isActiveAndEnabled) continue;
                 var center = orb.GrabPoint;
                 var along = Vector3.Dot(center - ray.origin, ray.direction);
                 if (along <= 0f) continue;

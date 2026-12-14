@@ -91,15 +91,19 @@ Assets/
 
 ### MR (`MR/`)
 - `MrRig` — `OVRCameraRig` + `OVRPassthroughLayer` (Underlay), включение Scene/Hands в `OVRManager`.
-- `SurfacePlacer` — призрак доски следует за Environment Raycast (MRUK), пинч/кнопка подтверждает,
-  доска фиксируется на `OVRAnchor`/мировой позиции. Ручная подстройка: поворот на 15°, масштаб 0.8/1.0.
-- `HandSetup` — `OVRHand`/`OVRSkeleton` для обеих рук, `OVRHandTrackingEvents`, включение
-  ISDK `HandGrabInteractor` / `PokeInteractor`.
-- `SummonGesture` — распознавание рун: щипок открывает «режим призыва», траектория кончика
-  указательного пальца проецируется на плоскость перед игроком, `UnistrokeRecognizer` (свой, $1)
-  сравнивает с шаблонами; результат — `OnRuneRecognized(UnitDefinition)`.
-- `BoardInteraction` — мост между руками и геймплеем: взял фигурку → подсветка валидных ячеек →
-  отпустил → `PlacementService.TryPlace`.
+- `SurfacePlacer` ищет горизонтальную поверхность через MRUK, отдельно проверяет площадь и хранит
+  рамку до подтверждения. `ApplyGrip` принимает мировые координаты щипков. Смена числа рук
+  заново задаёт исходную позу. При подтверждении создаётся новый корень доски, при доступном
+  отслеживании поверхности используется `OVRSpatialAnchor`. Для уже идущей партии
+  `GameRuntime.RepositionBoard` переносит сетку, маршруты и состояние боя без смены сцены.
+- `SceneBuilder.SetupHand` задаёт стороны `OVRHand` и типы `OVRSkeleton`. Для костей используется
+  OVR Hand Skeleton. `HandWireVisual` подсвечивает кисти, `PokeInput` передаёт касания кнопкам.
+- `HandPlacer` обрабатывает две руки в фиксированном порядке. Сериализованный компонент отвечает
+  за правую руку, контроллер и мышь. Левый экземпляр создаётся в `Start` и обновляется из основного.
+  У них раздельные модели, инерция, таймеры потери трекинга и слоты подсветки в `BoardView`.
+- `RuneSummonGesture` распознаёт траекторию правого указательного пальца через `UnistrokeRecognizer`.
+  `RuneSummonBridge` передаёт результат в `HandPlacer`. На левой ладони открывается `WristMenu`.
+- Масштаб, сглаживание и интервалы настраиваются в `Assets/Resources/RuneInteraction.asset`.
 
 ### UI (`UI/`)
 - Диегетический: `ManaStones`, `WaveBillboard`, `CrystalGauge`, `ResultScreen`, `HintGhostHands`.

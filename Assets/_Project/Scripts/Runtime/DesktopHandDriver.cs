@@ -47,6 +47,7 @@ namespace RuneDefense.Runtime
 
             if (surface != null && surface.RequiresPlacement && !surface.IsPlaced)
             {
+                if (keys != null && keys.escapeKey.wasPressedThisFrame) { surface.CancelAdjustment(); return; }
                 if (mouse != null) surface.AimWithRay(ray);
                 if ((mouse != null && mouse.leftButton.wasPressedThisFrame) ||
                     (keys != null && keys.enterKey.wasPressedThisFrame))

@@ -55,6 +55,7 @@ namespace RuneDefense.Runtime
         private Vector3 _mouthLocal;
         private float _bodyHeight;
         private Renderer _shadow;
+        private AudioSource _wings;
 
         private Phase _phase;
         private float _hp;
@@ -130,6 +131,7 @@ namespace RuneDefense.Runtime
             _dragon.gameObject.SetActive(false);
             _shadow = ShadowFx.Create(transform, "DragonShadow", Vector3.zero, Vector2.one, new Vector2(0.25f, 0.1f), 0.4f);
             _shadow.gameObject.SetActive(false);
+            if (_audio != null) _wings = _audio.AttachWingLoop(_dragon);
 
             runtime.Context.Waves.WaveStarted += HandleWave;
         }
@@ -223,9 +225,10 @@ namespace RuneDefense.Runtime
             _dragon.position = _from;
             _lastPosition = _from;
             _dragon.gameObject.SetActive(true);
+            if (_wings != null) _wings.Play();
             _bar?.Refresh(1f);
             Arrivals++;
-            _audio?.Play(AudioDirector.Sfx.DragonRoar);
+            _audio?.Play(AudioDirector.Sfx.DragonRoar, _from);
             Debug.Log("[Dragon] raid begins");
         }
 
@@ -233,6 +236,20 @@ namespace RuneDefense.Runtime
         {
             _phase = phase;
             _phaseTime = 0f;
+        }
+
+        internal void Reposition(Matrix4x4 delta)
+        {
+            _from = delta.MultiplyPoint3x4(_from);
+            _p1 = delta.MultiplyPoint3x4(_p1);
+            _p2 = delta.MultiplyPoint3x4(_p2);
+            _to = delta.MultiplyPoint3x4(_to);
+            _lastPosition = delta.MultiplyPoint3x4(_lastPosition);
+            for (var i = 0; i < _diveCells.Length; i++) _diveCells[i] = delta.MultiplyPoint3x4(_diveCells[i]);
+            if (_burns != null)
+                for (var i = 0; i < _burns.Length; i++) _burns[i].Position = delta.MultiplyPoint3x4(_burns[i].Position);
+            if (_flames != null)
+                for (var i = 0; i < _flames.Length; i++) _flames[i].Velocity = delta.MultiplyVector(_flames[i].Velocity);
         }
 
         private Vector3 Local(Vector3 boardLocal) => Board.TransformPoint(boardLocal);
@@ -380,7 +397,7 @@ namespace RuneDefense.Runtime
             _resumeAngle = _angle + Mathf.PI * 0.6f;
             _to = OrbitPoint(_resumeAngle);
             _ignited = 0;
-            _audio?.Play(AudioDirector.Sfx.DragonRoar);
+            _audio?.Play(AudioDirector.Sfx.DragonRoar, _dragon.position);
             return true;
         }
 
@@ -389,7 +406,7 @@ namespace RuneDefense.Runtime
             var count = Mathf.Min(_settings.burnCells, _diveCells.Length);
             while (_ignited < count && t >= 0.32f + _ignited * 0.14f) Ignite(_diveCells[_ignited++]);
             if (t < 0.25f || t > 0.8f) return;
-            _audio?.Play(AudioDirector.Sfx.DragonFire);
+            _audio?.Play(AudioDirector.Sfx.DragonFire, _dragon.position);
             if (Time.time < _nextFlame) return;
             _nextFlame = Time.time + 0.025f;
             var mouth = _dragon.TransformPoint(_mouthLocal);
@@ -559,7 +576,7 @@ namespace RuneDefense.Runtime
         private void Slapped(Vector3 at)
         {
             _nextSlap = Time.time + _settings.slapCooldownSeconds;
-            _audio?.Play(AudioDirector.Sfx.Hit);
+            _audio?.Play(AudioDirector.Sfx.Hit, at);
             _combat?.PlayRing(at, 0.03f * Scale, Color.white);
             Damage(_settings.slapDamage * (1f + _bonus));
         }
@@ -583,7 +600,7 @@ namespace RuneDefense.Runtime
             _to = Board.TransformPoint(down);
             SetPhase(Phase.Falling);
             _bar?.Refresh(1f);
-            _audio?.Play(AudioDirector.Sfx.DragonRoar);
+            _audio?.Play(AudioDirector.Sfx.DragonRoar, _dragon.position);
             var reward = Mathf.RoundToInt(_settings.manaReward * (1f + _bonus));
             _runtime.Context.Economy.Add(reward);
             Debug.Log($"[Dragon] shot down, +{reward} mana");
@@ -595,7 +612,7 @@ namespace RuneDefense.Runtime
             _death?.Play(at, new Color(0.72f, 0.32f, 0.22f), _settings.manaReward, 2.6f);
             _combat?.PlayRing(at, _runtime.Grid.CellSize * 1.2f, CombatFx.FireColor);
             _combat?.Flash(at, _runtime.Grid.CellSize * 3.5f, CombatFx.FireColor * 2f, 0.6f, false);
-            _audio?.Play(AudioDirector.Sfx.MeteorImpact);
+            _audio?.Play(AudioDirector.Sfx.MeteorImpact, at);
             Hide();
         }
 

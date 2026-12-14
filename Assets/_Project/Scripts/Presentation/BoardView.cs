@@ -551,25 +551,39 @@ namespace RuneDefense.Presentation
         }
 
         /// <summary>Highlights a set of cells (valid or invalid placement), clearing previous ones.</summary>
-        public void SetPreview(IReadOnlyList<Vector2Int> cells, bool valid)
+        private readonly List<Vector2Int>[] _slots = { new List<Vector2Int>(1), new List<Vector2Int>(1) };
+        private readonly bool[] _valid = new bool[2];
+
+        public void SetPreview(IReadOnlyList<Vector2Int> cells, bool valid, int slot = 0)
         {
-            ClearPreview();
-            if (cells == null) return;
-            var color = valid ? validColor : invalidColor;
-            for (var i = 0; i < cells.Count; i++)
-            {
-                if (!_cellIndex.TryGetValue(cells[i], out var index)) continue;
-                Paint(_cellRenderers[index], color, 0.8f);
-                _highlighted.Add(cells[i]);
-            }
+            var list = _slots[slot];
+            if (cells != null && list.Count == 1 && cells.Count == 1 && list[0] == cells[0] && _valid[slot] == valid) return;
+            list.Clear();
+            _valid[slot] = valid;
+            if (cells != null)
+                for (var i = 0; i < cells.Count; i++) list.Add(cells[i]);
+            RefreshHighlights();
         }
 
-        /// <summary>Restores the cells (or the guide tint).</summary>
-        public void ClearPreview()
+        public void ClearPreview(int slot = 0)
+        {
+            if (_slots[slot].Count == 0) return;
+            _slots[slot].Clear();
+            RefreshHighlights();
+        }
+
+        private void RefreshHighlights()
         {
             for (var i = 0; i < _highlighted.Count; i++)
                 if (_cellIndex.TryGetValue(_highlighted[i], out var index)) ApplyRest(_highlighted[i], _cellRenderers[index]);
             _highlighted.Clear();
+            for (var slot = 0; slot < _slots.Length; slot++)
+                foreach (var cell in _slots[slot])
+                {
+                    if (!_cellIndex.TryGetValue(cell, out var id)) continue;
+                    Paint(_cellRenderers[id], _valid[slot] ? validColor : invalidColor, .8f);
+                    _highlighted.Add(cell);
+                }
         }
 
         /// <summary>Soft tint on cells the tutorial points at; null clears it.</summary>

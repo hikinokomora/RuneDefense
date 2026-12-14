@@ -19,11 +19,12 @@ namespace RuneDefense.UI
         private static readonly Color DefeatColor = WorldUi.WarningInk;
 
         private Transform _root;
-        private Transform _main, _levels, _talents, _pause, _result;
+        private Transform _main, _levels, _talents, _pause, _help, _result;
         private TextMesh _resultTitle, _resultReason, _resultStats, _resultExtra;
         private DiegeticButton _next, _reset;
         private float _resetArmedUntil;
         private bool _built;
+        private SurfacePlacer _adjusting;
 
         private void Start()
         {
@@ -42,6 +43,11 @@ namespace RuneDefense.UI
 
         private void Update()
         {
+            if (_adjusting != null && _adjusting.IsPlaced)
+            {
+                _adjusting = null;
+                HandleFlow(runtime.State);
+            }
             if (_reset != null && _resetArmedUntil > 0f && Time.unscaledTime > _resetArmedUntil)
             {
                 _resetArmedUntil = 0f;
@@ -63,6 +69,8 @@ namespace RuneDefense.UI
             BuildLevels();
             BuildTalents();
             BuildPause();
+            _help = Page("Help");
+            BuildHelp();
             BuildResult();
         }
 
@@ -81,7 +89,7 @@ namespace RuneDefense.UI
             WorldUi.Divider(_main, new Vector3(0f, 0.0005f, -0.099f), 0.2f);
             WorldUi.Label(_main, $"Застава {runtime.LevelIndex + 1}: {level.displayNameRu}", new Vector3(0f, 0.001f, -0.085f),
                 WorldUi.Medium, TextAnchor.MiddleCenter, WorldUi.MutedText);
-            WorldUi.Button(_main, "Play", "ИГРАТЬ", new Vector3(0f, 0.004f, -0.048f), runtime.Play, 0.3f, 0.05f, WorldUi.Large);
+            WorldUi.Button(_main, "Play", SaveService.TutorialDone ? "ИГРАТЬ" : "ИГРАТЬ С ПОДСКАЗКАМИ", new Vector3(0f, 0.004f, -0.048f), runtime.Play, 0.3f, 0.05f, WorldUi.Large);
             WorldUi.Button(_main, "Levels", "Уровни", new Vector3(Left, 0.004f, 0.004f), () => Show(_levels), 0.15f, 0.044f);
             WorldUi.Button(_main, "Talents", "Таланты", new Vector3(Right, 0.004f, 0.004f), () => Show(_talents), 0.15f, 0.044f);
             WorldUi.Button(_main, "Difficulty", "Сложность: " + DifficultyName(SaveService.Difficulty), new Vector3(Left, 0.004f, 0.053f),
@@ -208,6 +216,51 @@ namespace RuneDefense.UI
                 WorldUi.Small);
         }
 
+        private static readonly string[][] HelpPages =
+        {
+            new[] { "Цель и мана", "Не пустите врагов к кристаллу.", "Каждый прорыв отнимает здоровье.",
+                "Поставьте бойца у дороги и жмите «Волна».", "Бойцы атакуют сами. Мана слева", "пополняется и тратится на покупки." },
+            new[] { "Как взять бойца", "Сведите большой и указательный пальцы", "у фигурки на полке. Это щипок.",
+                "Перенесите её, не разжимая пальцев.", "Зелёный цвет — отпускайте.", "Красный — выберите другую клетку." },
+            new[] { "Удар пальцем", "Свободным указательным пальцем", "коснитесь врага и уберите руку.",
+                "Щипок не нужен. Удар тратит ману.", "Мелких врагов можно убить сразу.", "Крупным удар наносит урон." },
+            new[] { "Руны правой рукой", "Сделайте щипок высоко над полем.", "Нарисуйте знак и отпустите пальцы.",
+                "Треугольник — лучник, круг — дух.", "Молния — тотем, квадрат — голем.", "Снова сделайте щипок над клеткой." },
+            new[] { "Улучшения", "Перенесите копию на такого же бойца.", "Уровни сложатся до третьего.",
+                "Можно сочетать и разных бойцов.", "Лучник и дух дают ледяного стрелка.", "Голем и тотем дают магмового голема." },
+            new[] { "Заклинания", "Со второй заставы ищите сферы.", "Захватите сферу щипком и перенесите",
+                "к врагам. Круг покажет зону действия.", "Разожмите пальцы для заклинания.", "Для повтора нужны время и мана." },
+            new[] { "Другие способы управления", "Контроллером наведите луч на цель.", "Курок — взять, отпустить — поставить.",
+                "Коснитесь врага концом контроллера.", "На ПК перетащите левой кнопкой мыши.", "Правая — удар, P — пауза, Esc — отмена." }
+        };
+
+        private readonly TextMesh[] _helpLines = new TextMesh[5];
+        private TextMesh _helpTitle;
+        private int _helpIndex;
+
+        private void BuildHelp()
+        {
+            _helpTitle = WorldUi.Label(_help, "", new Vector3(0f, .002f, -.115f), WorldUi.Large,
+                TextAnchor.MiddleCenter, WorldUi.AccentText);
+            WorldUi.Divider(_help, new Vector3(0f, .001f, -.091f), .28f);
+            for (var i = 0; i < _helpLines.Length; i++)
+                _helpLines[i] = WorldUi.Label(_help, "", new Vector3(0f, .002f, -.066f + i * .031f), WorldUi.Medium);
+            _helpTitle.transform.localScale = Vector3.one * 1.45f;
+            foreach (var line in _helpLines) line.transform.localScale = Vector3.one * 1.6f;
+            WorldUi.Button(_help, "HelpPrev", "Назад", new Vector3(.126f, .004f, .111f), () => ReadHelp(_helpIndex - 1), .11f, .04f);
+            WorldUi.Button(_help, "HelpBack", "К паузе", new Vector3(0f, .004f, .111f), () => Show(_pause), .11f, .04f);
+            WorldUi.Button(_help, "HelpNext", "Далее", new Vector3(-.126f, .004f, .111f), () => ReadHelp(_helpIndex + 1), .11f, .04f);
+        }
+
+        private void ReadHelp(int index)
+        {
+            _helpIndex = (index + HelpPages.Length) % HelpPages.Length;
+            var page = HelpPages[_helpIndex];
+            _helpTitle.text = $"{_helpIndex + 1} / {HelpPages.Length}    •    {page[0]}";
+            for (var i = 0; i < _helpLines.Length; i++) _helpLines[i].text = page[i + 1];
+            Show(_help);
+        }
+
         private void BuildPause()
         {
             WorldUi.Label(_pause, "Пауза", new Vector3(0f, 0.001f, -0.11f), WorldUi.Title, TextAnchor.MiddleCenter, WorldUi.AccentText);
@@ -215,7 +268,10 @@ namespace RuneDefense.UI
             WorldUi.Button(_pause, "Resume", "ПРОДОЛЖИТЬ", new Vector3(0f, 0.004f, -0.05f), runtime.TogglePause, 0.3f, 0.05f, WorldUi.Large);
             WorldUi.Button(_pause, "Restart", "Заново", new Vector3(Left, 0.004f, 0.015f), () => runtime.RestartLevel(runtime.LevelIndex), 0.15f, 0.045f);
             WorldUi.Button(_pause, "Menu", "В меню", new Vector3(Right, 0.004f, 0.015f), runtime.GoToMenu, 0.15f, 0.045f);
-            WorldUi.Label(_pause, "Волны и мана остановлены", new Vector3(0f, 0.001f, 0.08f), WorldUi.Small, TextAnchor.MiddleCenter, WorldUi.MutedText);
+            WorldUi.Button(_pause, "Replace", "Сдвинуть поле", new Vector3(Left, .004f, .065f), ReplaceBoard, .15f, .043f, WorldUi.Small);
+            WorldUi.Label(_pause, "Для выбора коснитесь кнопки или наведите луч и нажмите курок.",
+                new Vector3(0f, .002f, .115f), WorldUi.Medium);
+            WorldUi.Button(_pause, "Help", "Как играть", new Vector3(Right, .004f, .065f), () => ReadHelp(0), .15f, .043f);
         }
 
         private void BuildResult()
@@ -314,6 +370,7 @@ namespace RuneDefense.UI
             _talents.gameObject.SetActive(page == _talents);
             if (page == _talents) RefreshTalents();
             _pause.gameObject.SetActive(page == _pause);
+            _help.gameObject.SetActive(page == _help);
             _result.gameObject.SetActive(page == _result);
         }
 
@@ -325,8 +382,12 @@ namespace RuneDefense.UI
 
         private void ReplaceBoard()
         {
-            SurfacePlacer.ForgetPose();
-            runtime.GoToMenu();
+            var surface = FindAnyObjectByType<SurfacePlacer>();
+            if (surface == null) return;
+            surface.BeginAdjustment();
+            if (!surface.Repositioning) return;
+            _adjusting = surface;
+            Show(null);
         }
 
         private void ResetProgress()

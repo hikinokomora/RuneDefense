@@ -46,6 +46,26 @@ namespace RuneDefense.Runtime
         private System.Random _random = new System.Random(31);
         private float _scale = 1f;
 
+        internal void Reposition(Matrix4x4 delta, float ratio)
+        {
+            _scale *= ratio;
+            for (var i = 0; i < _fields.Length; i++)
+            {
+                _fields[i].Center = delta.MultiplyPoint3x4(_fields[i].Center);
+                _fields[i].Radius *= ratio;
+            }
+            for (var i = 0; i < _spikeOffsets.Length; i++)
+            {
+                _spikeOffsets[i] = delta.MultiplyVector(_spikeOffsets[i]);
+                _spikeHeights[i] *= ratio;
+            }
+            for (var i = 0; i < _bolts.Length; i++)
+            {
+                _bolts[i].From = delta.MultiplyPoint3x4(_bolts[i].From);
+                _bolts[i].To = delta.MultiplyPoint3x4(_bolts[i].To);
+            }
+        }
+
         public void SetScale(float scale) => _scale = scale;
 
         private void Awake()

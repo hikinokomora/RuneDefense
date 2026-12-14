@@ -56,6 +56,15 @@ namespace RuneDefense.Runtime
         /// <summary>Enemies struck by the last chain lightning.</summary>
         public int LastChainHits { get; private set; }
 
+        internal void Reposition(Matrix4x4 delta, float ratio)
+        {
+            for (var i = 0; i < _meteors.Length; i++)
+                if (_meteors[i].Active) _meteors[i].Point = delta.MultiplyPoint3x4(_meteors[i].Point);
+            for (var i = 0; i < _zones.Length; i++)
+                if (_zones[i].Active) _zones[i].Point = delta.MultiplyPoint3x4(_zones[i].Point);
+            _fx?.Reposition(delta, ratio);
+        }
+
         private void Awake()
         {
             _readyAt = new float[spells.Length];
@@ -133,7 +142,7 @@ namespace RuneDefense.Runtime
                     }
 
                     _combat?.Meteor(point, runtime.BoardTransform.forward, radius, spell.delaySeconds, 0.045f);
-                    _audio?.Play(AudioDirector.Sfx.MeteorCast);
+                    _audio?.Play(AudioDirector.Sfx.MeteorCast, point);
                     break;
                 case SpellKind.IceWall:
                     for (var i = 0; i < _zones.Length; i++)
@@ -144,7 +153,7 @@ namespace RuneDefense.Runtime
                     }
 
                     _fx.IceField(point, radius, spell.durationSeconds, spell.color);
-                    _audio?.Play(AudioDirector.Sfx.IceWall);
+                    _audio?.Play(AudioDirector.Sfx.IceWall, point);
                     break;
                 case SpellKind.ChainLightning:
                     if (!Lightning(spell, point, radius, cell))
@@ -153,7 +162,7 @@ namespace RuneDefense.Runtime
                         return false;
                     }
 
-                    _audio?.Play(AudioDirector.Sfx.Lightning);
+                    _audio?.Play(AudioDirector.Sfx.Lightning, point);
                     break;
             }
 
@@ -248,7 +257,7 @@ namespace RuneDefense.Runtime
 
                 ExtraTarget?.Invoke(meteor.Point, radius, meteor.Spell.damage);
                 _combat?.MeteorBlast(meteor.Point, radius);
-                _audio?.Play(AudioDirector.Sfx.MeteorImpact);
+                _audio?.Play(AudioDirector.Sfx.MeteorImpact, meteor.Point);
             }
 
             for (var z = 0; z < _zones.Length; z++)

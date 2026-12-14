@@ -170,7 +170,7 @@ namespace RuneDefense.Runtime
 
         private void Burst(Vector3 at, Color color)
         {
-            if (_audio != null) _audio.Play(AudioDirector.Sfx.Firework);
+            if (_audio != null) _audio.Play(AudioDirector.Sfx.Firework, at);
             var made = 0;
             for (var i = 0; i < _sparks.Length && made < SparksPerBurst; i++)
             {
